@@ -1,0 +1,20 @@
+{
+  "name": "tone-studio",
+  "interface": {
+    "displayName": "Tone Studio"
+  },
+  "plugins": [
+    {
+      "name": "ppt-slides-designer-tone",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ppt-slides-designer-tone"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
