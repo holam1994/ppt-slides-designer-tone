@@ -1,4 +1,0 @@
-interface:
-  display_name: "PPT Slides Designer Tone"
-  short_description: "Research a brand and preview visual slide choices"
-  default_prompt: "Use $ppt-slides-designer-tone to study my website and files, build a Designer Sheet, and prepare three slide orders with image choices."

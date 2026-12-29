@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/scripts"))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts"))
 import semantic as sem
 
 

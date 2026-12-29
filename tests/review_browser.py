@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 
-ROOT = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone'
+ROOT = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva'
 sys.path.insert(0, str(ROOT / 'scripts'))
 from extract import write
 
@@ -434,6 +434,9 @@ def check_second_opinion(page):
     submit(second,dict(active,reason='\u200b'))
     expect(page.locator('#review-status')).to_contain_text('plain reason')
     locked()
+    submit(second,dict(active,reason='The date\u2060 matches.'))
+    expect(page.locator('#review-status')).to_contain_text('plain reason')
+    locked()
     submit(second,dict(active,reason='<b>Bad markup</b>'))
     expect(page.locator('#review-status')).to_contain_text('plain reason')
     locked()
@@ -529,6 +532,12 @@ def check(page, dest):
         d.value.save_as(dest/filename)
         return dest/filename
 
+    cancelled = []
+    page.once('dialog', lambda d:(cancelled.append(d.message),d.dismiss()))
+    page.click('#review-download')
+    assert len(cancelled)==1 and 'private' in cancelled[0]
+    expect(page.locator('#review-status')).to_contain_text('Nothing downloaded')
+    page.once('dialog', lambda d:d.accept())
     text = download('#review-download', 'handoff.txt').read_text(encoding='utf8')
     assert text == page.locator('#review-prompt').text_content()
     assert quote in text and all(x not in text for x in (marker, label, 'private-file-name'))

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const {create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 const query='When is iOS launching in France?';
 const wrong='The iOS app launched in Spain on 19 July.';
 const other='Android is due in France on 28 July.';

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const {create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 const q='What was the average wait time for phone support in July?';
 test('A local reading window cannot add pins or invalidate an accepted selection',()=>{
   const db=create(),slide={title:'July',body:''};
@@ -83,7 +83,7 @@ test('A fee collected is insufficient evidence of recognized revenue',()=>{
  }
 });
 test('Agent handoff withholds sensitive records, questions and slide content',()=>{
- const {session}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/scripts/evidence-agent.cjs');
+ const {session}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/evidence-agent.cjs');
  const step=session(), slide={title:'Test',body:''};
  const sample='Monthly attendance log. {"access_token":"sample"}';
  const setup={action:'begin',approved:true,slide,evidence:sample};

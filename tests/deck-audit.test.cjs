@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {compareClaims,create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const {compareClaims,create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 const pair=(a,b,query='')=>compareClaims(query,[a,b].map(body=>({title:'Briefing',body})));
 for(const pattern of ['In June the fair received # visitors.','六月銷售額達#港元。','北區延誤了#小時。','七月份轉換率為#% 。',
   '上海報名人數為#。','大館於六月已完成#場工作坊。','Our expenses in July fell to USD# million.']){
@@ -81,7 +81,7 @@ test('Local embedding files reject a restricted question or a single restricted 
  }
 });
 test('A translated product tier and a print run keep their meanings',()=>{
- const {compile}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/alignment.js');
+ const {compile}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/alignment.js');
  const tier=compile('付費版最多可供離線查看幾本圖冊？');
  assert.equal(tier.reason('the paid edition allows up to 28 catalogues offline.'),'');
  assert(tier.reason('the free edition allows up to 12 catalogues offline.'));

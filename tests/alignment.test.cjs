@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'), assert=require('node:assert/strict');
-const {create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const {create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 
 // Keep the same question when surrounding context is removed or added.
 const cases=[

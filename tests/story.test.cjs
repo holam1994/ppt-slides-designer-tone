@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const dir = path.resolve(__dirname,'../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio');
+const dir = path.resolve(__dirname,'../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio');
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(dir,'story.js'),'utf8'), {window});
 const story = window.ToneStory;

@@ -91,7 +91,7 @@ def check(page,entry):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--entry',type=Path,default=Path(__file__).resolve().parents[1]/'plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/index.html')
+    parser.add_argument('--entry',type=Path,default=Path(__file__).resolve().parents[1]/'plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/index.html')
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel='msedge',headless=True)
         check(browser.new_page(offline=True,reduced_motion='reduce'),parser.parse_args().entry)

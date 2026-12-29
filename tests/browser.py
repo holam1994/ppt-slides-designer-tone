@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from pptx import Presentation
 
-STUDIO = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/index.html"
+STUDIO = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/index.html"
 
 
 def check_story_review(page):
@@ -72,7 +72,7 @@ def check(page, dest):
     page.screenshot(path=dest/'studio.png', full_page=True)
     page.get_by_text('Option 2', exact=True).click()
     page.click('#sheet-tab')
-    page.evaluate('() => Promise.all([...document.images].map(i => i.decode()))')
+    page.evaluate('() => Promise.all([...document.querySelectorAll("#tone-sheet img")].map(i => i.decode()))')
     page.locator('#tone-sheet').screenshot(path=dest/'designer-sheet.png')
     pdf = page.pdf(path=dest/'Designer Sheet.pdf',prefer_css_page_size=True,print_background=True)
     assert len(re.findall(rb'/Type\s*/Page\b', pdf)) == 1
@@ -188,7 +188,7 @@ def check(page, dest):
     assert any('Field notes' in getattr(s,'text','') for s in prs.slides[0].shapes)
     with zipfile.ZipFile(path) as archive:
         assert archive.testzip() is None
-        assert len([f for f in archive.namelist() if f.startswith('ppt/media/')])==7
+        assert len([f for f in archive.namelist() if f.startswith('ppt/media/')])==10
         assert not any(b'TargetMode="External"' in archive.read(f) for f in archive.namelist() if f.endswith('.rels'))
     print('Six-slide editable PPTX, reordering, independent upload and reload passed')
     print('16-placement stress check')

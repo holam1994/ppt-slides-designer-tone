@@ -5,7 +5,7 @@ import ssl
 import unittest
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/scripts/research.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/research.py"
 spec = importlib.util.spec_from_file_location("tone_research", SCRIPT)
 r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)

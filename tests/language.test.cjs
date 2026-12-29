@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const evidence=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
-const events=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/events.js');
-const qualifiers=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/qualifiers.js');
+const evidence=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
+const events=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/events.js');
+const qualifiers=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/qualifiers.js');
 
 // Simulate paragraph records from the reader. Test every pin on its own so
 // another result cannot be silently omitted to bypass a disagreement.

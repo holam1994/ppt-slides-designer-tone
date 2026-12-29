@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const studio='../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/';
+const studio='../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/';
 const {create}=require(studio+'evidence.js');
 const {compile}=require(studio+'alignment.js');
 

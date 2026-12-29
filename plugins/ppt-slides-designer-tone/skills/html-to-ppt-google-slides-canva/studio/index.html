@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tone · HTML to PowerPoint, Google Slides &amp; Canva</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="sheet.css">
+  <script defer src="story.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="sheet.js"></script>
+  <script defer src="exports.js"></script>
+  <script defer src="slides.js"></script>
+  <script defer src="metrics.js"></script>
+  <script defer src="qualifiers.js"></script>
+  <script defer src="alignment.js"></script>
+  <script defer src="events.js"></script>
+  <script defer src="answers.js"></script>
+  <script defer src="evidence.js"></script>
+  <script defer src="imports.js"></script>
+  <script defer src="questions.js"></script>
+  <script defer src="assistant.js"></script>
+  <script defer src="scan.js"></script>
+  <script defer src="quick.js"></script>
+  <script defer src="review.js"></script>
+  <script defer src="director.js"></script>
+  <script defer src="coach.js"></script>
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="show.css">
+  <script defer src="charts.js"></script>
+  <script defer src="charts-compare.js"></script>
+  <script defer src="charts-series.js"></script>
+  <script defer src="charts-parts.js"></script>
+  <script defer src="plan.js"></script>
+  <script defer src="theme.js"></script>
+  <script defer src="design.js"></script>
+  <script defer src="show.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wordmark"><span aria-hidden="true"></span>Tone</div>
+    <nav aria-label="Workspace">
+      <button id="deck-tab">Slides</button>
+      <button id="order-tab">Section order</button>
+      <button id="sheet-tab">Designer sheet</button>
+    </nav>
+    <div class="actions">
+      <input type="file" id="project" accept=".json,application/json" hidden>
+      <button id="open">Open JSON</button>
+      <button id="save" class="border" title="Includes all images and source notes. Keep this file private.">Save private JSON</button>
+    </div>
+  </header>
+  <dialog id="design-dialog" aria-labelledby="design-title">
+    <div class="toolbar"><h2 id="design-title">Design the deck</h2><button class="border" id="design-close" autofocus>Close</button></div>
+    <div id="design-menu" role="group" aria-label="Design tools">
+      <button id="design-plan" aria-controls="plan-panel">Story plan</button>
+      <button id="design-chart" aria-controls="chart-panel">Charts &amp; steps</button>
+      <button id="design-theme" aria-controls="theme-panel">PowerPoint theme</button>
+    </div>
+    <section id="chart-brief" aria-label="Audience and purpose">
+      <div class="desk-fields">
+        <label>Who will see these slides?<input id="story-who" maxlength="90" autocomplete="off" placeholder="A role or group, no names needed" required></label>
+        <label>What do they need to understand or decide?<input id="story-purpose" maxlength="140" autocomplete="off" placeholder="Start with a question, or ask Studio to find a message" required></label>
+      </div>
+      <div class="brief-note"><span>Private planning notes · saved in project JSON</span><button type="button" id="find-message">Help me find the message</button></div>
+    </section>
+    <section id="plan-panel" hidden>
+        <label>Presentation type
+          <select id="story-goal">
+            <option value="results">A team reviewing results</option>
+            <option value="approval">A decision maker</option>
+            <option value="explain">Someone learning a process</option>
+          </select>
+        </label>
+      <p id="brief-error" role="alert" hidden></p>
+      <p id="plan-lead"></p>
+      <label>Preview a section order<select id="plan-order"></select></label>
+      <div id="plan-outline"></div>
+      <label class="desk-check"><input type="checkbox" id="plan-layouts">Use suggested layouts on slides set to Auto</label>
+      <p>Suggestions use titles and keywords. Review them before applying. Manual layouts and slide text stay as written.</p>
+      <button id="plan-apply" class="primary">Save plan and use this order</button>
+    </section>
+    <section id="chart-panel" hidden>
+      <div class="chart-heading"><p id="chart-target"></p><button class="border" id="browse-charts" type="button" aria-expanded="false" aria-controls="chart-catalog">Browse charts</button></div>
+      <section id="chart-catalog" hidden aria-label="Chart examples">
+        <div class="desk-fields">
+          <label>What should people see?<select id="chart-family"><option value="">All purposes</option></select></label>
+          <label>Search chart names<input id="chart-search" type="search" placeholder="Try waterfall or spider" autocomplete="off"></label>
+        </div>
+        <p id="chart-summary" role="status"></p>
+        <div id="chart-tiles"></div>
+      </section>
+      <div id="chart-editor" class="desk-split">
+        <div>
+          <div class="desk-fields">
+            <label>Visual<select id="data-kind"><option value="bars">Bar chart</option><option value="table">Table</option><option value="steps">Process steps</option></select></label>
+            <label>These are<select id="data-basis"><option>Observed</option><option>Estimate</option><option>Target</option><option>Plan</option></select></label>
+          </div>
+          <div id="chart-guide" hidden><strong id="chart-name"></strong><p id="chart-tip"></p><small id="chart-example"></small></div>
+          <label>What was measured?<input id="data-title" maxlength="38" placeholder="Bookings by route"></label>
+          <label>Source and period · visible on slide<input id="data-source" maxlength="48" placeholder="Booking log, April 2026"></label>
+          <label id="data-unit-field">Unit<input id="data-unit" maxlength="10" placeholder="people"></label>
+          <label><span id="row-caption"></span><textarea id="data-rows" rows="5" maxlength="1800" spellcheck="false"></textarea></label>
+          <small id="paste-hint">Paste two columns or separate them with |.</small>
+          <label class="desk-check" id="whole-field" hidden><input type="checkbox" id="data-whole">These counts cover the whole group once. Calculate shares.</label>
+        </div>
+        <div>
+          <div id="message-fields">
+            <label>Which message matters most to this audience?<select id="data-story" disabled><option>Add data to compare possible messages</option></select></label>
+            <label id="headline-field" hidden>Slide headline · visible to everyone<input type="text" id="data-claim" maxlength="90" autocomplete="off"></label>
+          </div>
+          <canvas id="data-preview" aria-label="Proposed slide" width="1280" height="720" hidden></canvas>
+          <div id="data-feedback" role="status"></div>
+          <p id="chart-check">Check the message against the source. Numbers alone cannot explain why something happened.</p>
+          <button class="primary" id="data-apply" disabled>Use on this slide</button>
+          <button class="border" id="data-restore">Restore picture</button>
+        </div>
+      </div>
+    </section>
+    <section id="theme-panel" hidden>
+      <p>Choose a PowerPoint file you can use. Preview its three colours and two fonts on this slide. Your images, text and layouts stay in place.</p>
+      <label>Local PPTX or POTX · up to 32 MiB<input type="file" id="theme-file" accept=".pptx,.potx"></label>
+      <p id="theme-status" role="status"></p>
+      <div class="desk-split"><div id="theme-details"></div><canvas id="theme-preview" width="1280" height="720" aria-label="Preview with imported colours and fonts" hidden></canvas></div>
+      <p>Use one shared master theme. Fonts must be installed on the viewing device. The template’s text, slide masters, logos and pictures stay outside this project.</p>
+      <button id="theme-apply" disabled class="primary">Apply to the whole deck</button>
+      <button id="theme-undo" class="border" hidden>Undo theme change</button>
+    </section>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-summary share-warning">
+    <div class="toolbar">
+      <span class="eyebrow" id="share-count"></span>
+      <button id="share-close" class="border" autofocus>Close</button>
+    </div>
+    <h2 id="share-title">Safe Share</h2>
+    <p id="share-summary">Save a PowerPoint copy with one picture per slide. Your original project stays editable.</p>
+    <dl>
+      <dt>Included</dt><dd>Everything you can see on each slide, in the selected order.</dd>
+      <dt>Left out</dt><dd>Unused pictures, hidden crop areas, private project notes and source files.</dd>
+    </dl>
+    <p id="share-warning">Check for private details. Visible content can be copied, and your Downloads folder may sync to the cloud.</p>
+    <button id="share-download" class="primary">Download picture-only PPTX ↓</button>
+    <p id="share-status" role="status"></p>
+    <p class="share-hint">Need selectable text or a screen reader? Close this window and choose PowerPoint. Keep your HTML and project JSON private.</p>
+  </dialog>
+  <dialog id="canva-dialog" aria-labelledby="canva-title" aria-describedby="canva-privacy">
+    <div class="toolbar">
+      <span class="eyebrow" id="canva-count"></span>
+      <button id="canva-close" class="border" autofocus>Close</button>
+    </div>
+    <h2 id="canva-title">Take your deck to Canva</h2>
+    <p id="canva-privacy">Studio prepares a PowerPoint file on this device. Importing it into Canva sends your slides to Canva. Check you have permission first.</p>
+    <ol>
+      <li>Download the PPTX and review the text and selected pictures.</li>
+      <li>In Canva, import the PPTX. Keep your private HTML and JSON on this device.</li>
+      <li>Check fonts, spacing and image crops before sharing. Some elements may change or lose editability.</li>
+    </ol>
+    <button id="canva-pptx" class="primary">Download PPTX for Canva ↓</button>
+    <p id="canva-status" role="status"></p>
+    <p class="canva-note">Picture choices, fact checks and animation controls stay in Studio. Download section videos separately.</p>
+  </dialog>
+  <dialog id="slides-dialog" aria-labelledby="slides-title" aria-describedby="slides-privacy">
+    <div class="toolbar">
+      <span class="eyebrow" id="slides-count"></span>
+      <button id="slides-close" class="border" autofocus>Close</button>
+    </div>
+    <h2 id="slides-title">Edit in Google Slides</h2>
+    <p id="slides-privacy">Downloads stay local. Uploading a deck or pasting a script sends slide text and pictures to Google. Check permissions first. Keep your HTML and project JSON private.</p>
+    <ol>
+      <li>Download the editable deck. Check every slide before uploading it.</li>
+      <li>In Google Drive, choose <strong>New → File upload</strong>. Open the file with Google Slides.</li>
+      <li>To convert it, choose <strong>File → Save as Google Slides</strong>. Check fonts and crops before sharing.</li>
+    </ol>
+    <button id="slides-pptx" class="primary">Download PPTX</button>
+    <details id="slides-native">
+      <summary>Append editable slides with Apps Script</summary>
+      <p>For scripts up to 2 MiB. Each run adds text boxes, shapes and cropped pictures. Running twice adds duplicates.</p>
+      <ol>
+        <li>Download and review the script. In a new private 16:9 Google presentation, choose <strong>Extensions → Apps Script</strong>.</li>
+        <li>Replace the default sample with the file contents. Save and run <strong>appendToneSlides</strong> once. Allow only current presentation access. Stop if asked for more access or payment.</li>
+        <li>Check the result before copying slides to another deck. The script contains slide data and stays with this presentation.</li>
+      </ol>
+      <div class="actions">
+        <button id="slides-all" class="border">Deck script (.txt)</button>
+        <button id="slides-one" class="border"></button>
+      </div>
+    </details>
+    <p id="slides-status" role="status"></p>
+  </dialog>
+  <noscript>Enable JavaScript to preview slides locally.</noscript>
+  <main>
+    <div class="intro">
+      <div>
+        <div class="eyebrow" id="brand"></div>
+        <h1 id="title"></h1>
+        <p id="state" role="status">Local session · Save before closing</p>
+      </div>
+      <div id="export-choices" role="group" aria-labelledby="export-label">
+        <div id="export-label">Export your slides</div>
+        <div class="destinations">
+          <button id="pptx" class="primary" title="Export PPTX with editable text">PowerPoint ↓</button>
+          <button id="google-slides" class="border" aria-haspopup="dialog">Google Slides</button>
+          <button id="canva" class="border" aria-haspopup="dialog">Canva</button>
+          <button id="share" class="border" aria-haspopup="dialog" title="Download a picture-only PowerPoint">Safe Share</button>
+        </div>
+      </div>
+    </div>
+    <section id="deck" aria-label="Slides">
+      <aside>
+        <button class="order-link border" id="change-order"></button>
+        <div id="film" role="group" aria-label="Slide thumbnails"></div>
+      </aside>
+      <div class="editor">
+        <div class="toolbar slide-tools">
+          <span id="where" aria-live="polite"></span>
+          <div class="actions">
+            <button class="border" id="design" aria-haspopup="dialog">Design</button>
+            <button class="border" id="evidence" aria-haspopup="dialog" aria-describedby="where">AI fact check</button>
+            <button class="border" id="motion" aria-haspopup="dialog" aria-describedby="where"></button>
+            <button class="primary" id="present" aria-haspopup="dialog">Present</button>
+          </div>
+        </div>
+        <p id="story-review" role="status" hidden>Slide text changed. Review this section’s saved storyboard before exporting video.</p>
+        <div id="stage">
+          <div id="artboard">
+            <canvas id="slide" width="1280" height="720" role="img"></canvas>
+            <div id="regions"></div>
+          </div>
+          <div class="toolbar" id="slide-nav">
+            <button class="border" id="background" aria-controls="picker" aria-expanded="false" hidden>
+              <img id="background-swatch" alt="" width="40" height="23">Background
+            </button>
+            <label id="layout-field" hidden>Layout
+              <select id="layout"></select>
+            </label>
+            <span class="hint">Hover, tap or focus an image to change it.</span>
+            <button id="chart-open" class="border" hidden aria-haspopup="dialog">Chart or steps</button>
+            <div class="actions">
+              <button class="border" id="prev" aria-label="Previous slide">←</button>
+              <span id="count"></span>
+              <button class="border" id="next">Next →</button>
+            </div>
+          </div>
+          <div id="picker" role="group" aria-labelledby="picker-label" hidden>
+            <strong id="picker-label"></strong>
+            <button id="back" aria-label="Previous image choices">‹</button>
+            <div id="images"></div>
+            <button id="forward" aria-label="More image choices">›</button>
+            <button id="close-picker" aria-label="Close image choices">×</button>
+          </div>
+        </div>
+        <input type="file" id="upload" accept="image/jpeg,image/png,image/webp" hidden>
+        <details><summary>Image credits</summary><div id="credits"></div></details>
+        <p class="privacy">Safe Share saves one picture per slide. Your HTML and JSON may include unused images and notes. Keep both private. Save private JSON keeps your edits. Use Open JSON to resume.</p>
+      </div>
+    </section>
+    <section id="order" aria-label="Section order" hidden>
+      <h2>Compare section orders</h2>
+      <p id="order-note"></p>
+      <div id="orders"></div>
+    </section>
+    <section id="sheet" aria-label="Designer sheet" hidden>
+      <div class="actions">
+        <button class="border" id="notes">Private notes ↓</button>
+        <button class="primary" id="print">Print / Save PDF</button>
+      </div>
+      <div id="tone-sheet"></div>
+    </section>
+  </main>
+  <dialog id="review-dialog" aria-labelledby="review-heading review-position" aria-describedby="review-privacy">
+    <div class="research-head">
+      <div class="research-context"><span class="eyebrow" id="review-position"></span>
+        <button id="review-close" aria-label="Close AI fact check">×</button>
+      </div>
+      <h2 id="review-heading">Ask your files</h2>
+      <p id="review-privacy">Get an answer with the original passages. Files stay on this device. You decide what goes on the slide.</p>
+    </div>
+    <div class="review-grid">
+      <section class="materials" aria-labelledby="review-source-heading">
+        <div class="tray">
+        <div class="toolbar">
+          <h3 id="review-source-heading">Add a source</h3>
+          <div class="research-actions">
+            <button class="border" id="review-another" aria-expanded="false" aria-controls="review-entry" hidden>+ Add another</button>
+            <button id="review-clear" hidden disabled>Clear materials</button>
+          </div>
+        </div>
+        <ul id="review-sources" aria-label="Materials in this section"></ul>
+        <div id="review-entry">
+        <label class="material-drop" id="review-drop">
+          <svg width="44" height="38" viewBox="0 0 44 38" fill="none" aria-hidden="true">
+            <path d="M5 7h13l4 4h17v22H5z" fill="#a6d8c5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M11 4l22-2 2 24-22 2z" fill="white" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M16 10l12-1m-11 5 9-.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M3 16h16l4 3h18l-3 15H6z" fill="#d7efe5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <span id="review-file-name">Choose a file or drop it here</span>
+          <small id="review-file-types">Word, PowerPoint, Excel, CSV, text and more · PDF and photos with the offline reader</small>
+          <input type="file" id="review-file" accept=".json,.txt,.md,.markdown,.docx,.pptx,.xlsx,.csv,.tsv,.html,.htm,.vtt,.srt,.pdf,.jpg,.jpeg,.png">
+        </label>
+        <div id="review-scan" hidden>
+          <div class="toolbar"><strong id="scan-count"></strong><button id="scan-remove">Remove file</button></div>
+          <p id="scan-status" role="status"></p>
+          <fieldset id="scan-options" hidden>
+            <legend>Read on this device</legend>
+            <label>Text language
+              <select id="scan-language">
+                <option value="eng">English</option>
+                <option value="chi_tra">繁體中文 + English</option>
+                <option value="chi_sim">简体中文 + English</option>
+              </select>
+            </label>
+            <div id="scan-range" hidden>
+              <label>From page<input type="number" min="1" id="scan-first"></label>
+              <label>To page<input type="number" min="1" id="scan-to"></label>
+            </div>
+            <button class="primary" id="scan-read">Read text</button>
+          </fieldset>
+          <div id="scan-review" hidden>
+            <div class="toolbar">
+              <button id="scan-prev">Previous</button>
+              <strong id="scan-page" aria-live="polite"></strong>
+              <button id="scan-next">Next</button>
+            </div>
+            <button id="scan-zoom" aria-pressed="false">Enlarge page</button>
+            <div id="scan-crop" tabindex="0" aria-label="Page preview"></div>
+            <label>Keep the relevant sentences and fix any mistakes
+              <textarea id="scan-text" rows="4" maxlength="60000" autocomplete="off" spellcheck="false"></textarea>
+            </label>
+            <p id="scan-note"></p>
+            <label class="review-check"><input type="checkbox" id="scan-use" autocomplete="off"><span>I checked this page. Include its text.</span></label>
+            <div class="toolbar"><strong id="scan-total"></strong><button id="scan-change">Change settings</button></div>
+          </div>
+        </div>
+        <div id="review-file-panel" hidden>
+          <div class="toolbar"><strong id="review-file-count"></strong><button id="review-file-clear">Remove file</button></div>
+          <div id="review-file-warnings"></div>
+          <details><summary>Check extracted text</summary><div id="review-file-preview" tabindex="0"></div></details>
+        </div>
+        <label id="review-text-label">Or paste text
+          <textarea id="review-text" rows="2" maxlength="60000" autocomplete="off" spellcheck="false" placeholder="Paste a paragraph from a report, PDF or website."></textarea>
+        </label>
+        <div class="material-name">
+          <label for="review-label">Source name</label>
+          <input type="text" id="review-label" maxlength="60" autocomplete="off" spellcheck="false">
+        </div>
+        <div id="review-confirm" hidden>
+        <label class="review-check">
+          <input id="review-consent" type="checkbox" autocomplete="off">
+          <span>Use this material on this device for this section only.</span>
+        </label>
+        <div class="toolbar">
+          <button class="primary" id="review-add" disabled>Add material</button>
+        </div>
+        </div>
+        <details id="review-file-help">
+          <summary>File types &amp; privacy</summary>
+          <p>Use one trusted file at a time. Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files can be up to 20 MiB. CSV, TSV, saved HTML, SRT and VTT can be up to 4 MiB. Text, Markdown and extracted evidence JSON can be up to 2 MiB. The optional offline reader accepts PDF, JPG and PNG up to 20 MiB. Choose up to 8 pages at a time from PDFs of up to 500 pages. Use photos up to 20 megapixels. If your copy has no reader, paste the text.</p>
+          <p>Remove unrelated headers if they interfere with a match. Keep dates, qualifications and context. Check numbers and missing text against the original file. Avoid protected PDFs, forms and documents with pending redactions. Paste up to 60,000 characters, with a blank line between paragraphs of up to 2,000 characters each.</p>
+          <p>Materials stay in this tab for this section until you clear them, reload or switch projects. Saved slides keep text you approve. Copies and downloads may sync and stay on your devices.</p>
+        </details>
+        </div>
+        <div class="research-sample" id="review-sample">
+          <p>Try two fictional reports that disagree about attendance.</p>
+          <button class="border" id="review-example">Use sample reports</button>
+        </div>
+        </div>
+      </section>
+      <section class="research-main" aria-label="Questions and answers">
+        <div id="review-conversation" hidden>
+          <h3><label for="review-query">What would you like to check?</label></h3>
+          <div class="review-search-row">
+            <textarea id="review-query" rows="1" maxlength="500" placeholder="Ask about this section…" autocomplete="off" spellcheck="false"></textarea>
+            <button class="primary" id="review-search" disabled>Ask</button>
+          </div>
+          <div id="review-examples">
+            <button class="border">How many people attended in June?</button>
+            <button class="border">What was the budget for May?</button>
+          </div>
+          <div id="review-questions"></div>
+          <section id="review-answer" aria-labelledby="review-answer-title" hidden>
+            <p id="review-steps"></p>
+            <h3 id="review-answer-title" tabindex="-1" aria-describedby="review-answer-text"></h3>
+            <p id="review-answer-text"></p>
+            <div id="review-originals"></div>
+            <div id="review-quick" hidden>
+              <p id="review-quick-note">On-device AI reads only your question and the numbered passages above. It cannot edit the slide.</p>
+              <div class="research-actions">
+                <button class="border" id="review-quick-run" aria-describedby="review-quick-note">Check with on-device AI</button>
+                <button id="review-quick-stop" hidden>Cancel check</button>
+              </div>
+              <p id="review-quick-state" role="status" aria-atomic="true"></p>
+            </div>
+            <div class="research-actions">
+              <button id="review-edit" class="border">Edit question</button>
+              <button id="review-direct" class="primary" hidden>Review quote for slide</button>
+            </div>
+          </section>
+        </div>
+        <p id="review-semantic-results" class="review-warning" hidden>E5 suggestions may be related without answering your question.</p>
+        <div id="review-clarification" hidden>
+          <strong>Check what the source means</strong>
+          <p id="review-clarify-text" role="status"></p>
+          <button class="border" id="review-edit-question">Edit my question</button>
+        </div>
+        <div id="review-empty" hidden>
+          <button class="border" id="review-more">Add missing evidence</button>
+        </div>
+        <details id="review-selection" hidden>
+          <summary>Choose passages for a slide edit or AI review</summary>
+          <p id="review-hint">Select the passages to check, including any that disagree. For a manual quote, choose just one.</p>
+          <div id="review-results" role="group" aria-label="Choose passages to review" aria-describedby="review-hint"></div>
+        </details>
+        <details id="review-tools" hidden>
+          <summary>Compare sources and refine search</summary>
+        <details id="review-semantic">
+          <summary>Advanced search settings</summary>
+          <p>Search above works on its own. The optional Python helper uses a separately acquired local E5 model. Studio combines meaning with word matching to rank passages. Limit of 500 passages and 2 MiB.</p>
+          <p class="review-warning" id="review-semantic-warning"><strong>Private file.</strong> The request includes your query and all approved passages in this section, including text you didn’t select. Save both files only on a private local drive. Never upload or sync them. Delete both after use.</p>
+          <div class="review-semantic-actions">
+            <button id="review-semantic-prepare" class="border" aria-describedby="review-semantic-warning" disabled>Save E5 request ↓</button>
+            <button id="review-semantic-discard" hidden>Discard E5</button>
+          </div>
+          <p>Run from the skill folder. Replace MODEL_FOLDER with your local model directory and use private paths for both files.</p>
+          <code>python scripts/semantic.py --model-dir MODEL_FOLDER --request tone-search.json --output tone-scores.json</code>
+          <label>Open local scores · JSON up to 32 KiB
+            <input type="file" id="review-semantic-file" accept=".json,application/json" aria-describedby="review-semantic-limits" disabled>
+          </label>
+          <p id="review-semantic-limits">Load scores once before closing this dialog. Editing the query or sources cancels the request.</p>
+        </details>
+        <details id="review-scan-section" hidden>
+          <summary>Check other figures in this section</summary>
+          <p>Compare numbers in your materials on this device. No AI or download is needed. A difference can also mean a different date or unit.</p>
+          <div id="review-figure-summary" role="status"></div>
+          <div id="review-figure-list"></div>
+        </details>
+        <p id="review-reader-fallback" hidden>On-device AI is unavailable. You can still compare passages side by side below.</p>
+        <details id="review-reader" hidden>
+          <summary>Check more passages on this device</summary>
+          <p id="review-reader-note">On-device AI reads only the question and passage text shown below. Some passages may be omitted. This check leaves your selection and slide unchanged.</p>
+          <div class="review-discover-bar">
+            <strong id="review-reader-count" tabindex="-1"></strong>
+            <button class="border" id="review-reader-prev" hidden>Previous group</button>
+            <button class="border" id="review-reader-next" hidden>Next group</button>
+            <button class="border" id="review-reader-all" aria-controls="review-reader-preview" hidden>Preview all groups</button>
+          </div>
+          <p id="review-reader-limit" hidden>All groups can be checked together for up to 128 passages. For longer lists, check one group at a time and compare passages below.</p>
+          <p id="review-reader-scope" hidden>Review the text below before starting. AI checks these groups on your device, then compares possible answers across groups. Some source material may be excluded.</p>
+          <div id="review-reader-preview" role="region" tabindex="0" aria-label="Text for this check">
+            <strong>Your question</strong>
+            <p id="review-reader-query"></p>
+            <div id="review-reader-list"></div>
+          </div>
+          <label class="review-check" id="review-reader-consent" hidden>
+            <input type="checkbox" id="review-reader-confirm" autocomplete="off" aria-describedby="review-reader-scope">
+            Use my question and all passages in this preview for one on-device check.
+          </label>
+          <div class="research-actions">
+            <button class="border" id="review-reader-run" aria-describedby="review-reader-count review-reader-note" disabled>Check this group with on-device AI</button>
+            <button class="border" id="review-reader-stop" hidden>Cancel group check</button>
+          </div>
+          <p id="review-reader-state" role="status" aria-atomic="true"></p>
+          <div id="review-reader-citations"></div>
+        </details>
+        <details id="review-discover" hidden>
+          <summary id="review-discover-title">Compare passages side by side</summary>
+          <p id="review-discover-hint">Choose up to two passages from this section. Comparing does not change your selection for AI.</p>
+          <label>Filter by source, location or text
+            <input id="review-discover-filter" type="search" maxlength="500" autocomplete="off" spellcheck="false" aria-controls="review-discover-list">
+          </label>
+          <div class="review-discover-bar">
+            <p id="review-discover-count" role="status" aria-atomic="true"></p>
+            <button class="border" id="review-discover-prev" disabled>Previous</button>
+            <button class="border" id="review-discover-next" disabled>Next</button>
+          </div>
+          <div id="review-discover-list" role="group" aria-label="Passages to compare" aria-describedby="review-discover-hint"></div>
+          <section id="review-compare" aria-labelledby="review-compare-heading" hidden>
+            <h4 id="review-compare-heading">Compare with this slide</h4>
+            <div class="review-compare-grid">
+              <div><strong>Your question</strong><p id="review-compare-query"></p></div>
+              <div><strong>Current slide</strong><p id="review-compare-title"></p><p id="review-compare-body"></p></div>
+            </div>
+            <div id="review-compare-list" class="review-compare-grid"></div>
+            <p>Does each passage name the exact entity and cover the same period? Check the metric, units and what was counted. If sources disagree, resolve the difference before using either.</p>
+            <div id="review-compare-action" hidden>
+              <p class="review-warning">This resets the current review. Select the passages again after moving them.</p>
+              <label class="review-check">
+                <input id="review-compare-confirm" type="checkbox" autocomplete="off" disabled>
+                <span>I confirmed the scope, metric and dates match the question and resolved any conflicts.</span>
+              </label>
+              <button class="border" id="review-refocus" hidden>Move to search results</button>
+            </div>
+            <button class="border" id="review-revise">Revise question</button>
+          </section>
+        </details>
+        <details id="review-excluded" hidden>
+          <summary id="review-excluded-title">Check excluded passages</summary>
+          <p>These passages failed screening. Compare one with your slide to see a possible reason. Only the passages you select are included in the AI check.</p>
+          <div id="review-excluded-list"></div>
+        </details>
+        </details>
+        <div class="ai-stage" id="review-stage" hidden>
+          <h3 id="review-help-heading">Review your selection</h3>
+          <p id="review-next">AI can suggest a sentence for your slide, flag conflicting numbers or tell you what’s missing. You approve every change.</p>
+          <div class="research-actions">
+            <button class="primary" id="review-request" disabled>Prepare AI check</button>
+            <button id="review-manual" class="border" hidden>Review a quote myself</button>
+          </div>
+          <div id="review-manual-editor" hidden>
+            <label>Choose an exact sentence from the selected passage
+              <select id="review-quote"></select>
+            </label>
+            <button class="border" id="review-use-quote">Check this quote</button>
+          </div>
+          <section id="review-preview" hidden aria-labelledby="review-preview-title">
+            <h4 id="review-preview-title" tabindex="-1">Check what AI will see</h4>
+            <div id="review-payload"></div>
+            <details id="review-instructions">
+              <summary>See full instructions</summary>
+              <pre id="review-prompt" tabindex="0"></pre>
+            </details>
+            <div id="review-device" hidden>
+              <button id="review-device-run" class="primary">Check with on-device AI</button>
+              <button id="review-device-stop" class="border" hidden>Cancel check</button>
+              <p>Uses the model already on this device. Your files stay here.</p>
+            </div>
+            <div id="review-handoff">
+              <h4>Use your own AI assistant</h4>
+              <p id="review-no-device" hidden>This browser has no on-device AI ready for this check.</p>
+              <p>Copy the instructions and paste them into a new chat with an approved free or offline assistant. Bring its full reply back here.</p>
+              <p class="share-notice">Studio sends nothing automatically. Only share approved text. Your clipboard and downloads may sync to other devices.</p>
+              <div class="research-actions">
+                <button id="review-copy" class="primary">Copy for AI</button>
+                <button id="review-download">Save as text file</button>
+              </div>
+              <label>Paste the AI reply
+                <textarea id="review-reply" rows="2" autocomplete="off" spellcheck="false" placeholder="Paste the entire reply here, without editing it."></textarea>
+              </label>
+              <div class="research-actions">
+                <button id="review-check-reply" class="border" disabled>Check reply</button>
+                <label class="reply-file">Open a reply file<input type="file" id="review-response" accept=".json,application/json" disabled></label>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div id="review-proposal" hidden>
+          <strong id="review-claim" tabindex="-1"></strong>
+          <p id="review-outcome"></p>
+          <h4>Original question</h4>
+          <p id="review-original-question"></p>
+          <h4 id="review-body-heading">Suggested text for this slide</h4>
+          <p id="review-body"></p>
+          <p id="review-question"></p>
+          <button class="border" id="review-followup" hidden>Search this question locally</button>
+          <ul id="review-notes"></ul>
+          <h4>Selected passages</h4>
+          <div id="review-citations"></div>
+          <section id="review-meaning" aria-labelledby="review-meaning-heading" hidden>
+            <h4 id="review-meaning-heading">Second opinion · Optional</h4>
+            <div id="review-meaning-intro">
+              <p id="review-meaning-note">Check this quote against the private passages in a fresh AI session. Preparing a second opinion locks the edit until a positive reply. To stop, discard both requests.</p>
+              <button class="border" id="review-meaning-start" aria-describedby="review-meaning-note">Prepare second opinion</button>
+            </div>
+            <div id="review-meaning-active" hidden>
+              <strong id="review-meaning-state" tabindex="-1"></strong>
+              <div id="review-meaning-waiting" hidden>
+                <p>Review the full request. It contains private source text.</p>
+                <pre id="review-meaning-prompt" tabindex="0" aria-label="Full second opinion request"></pre>
+                <div id="review-opinion" hidden>
+                  <p id="review-opinion-note">A fresh session on this device reads the request above. It may use the same model as your first check.</p>
+                  <button class="border" id="review-opinion-run" aria-describedby="review-opinion-note">Get a second opinion on this device</button>
+                  <button class="border" id="review-opinion-stop" hidden>Cancel on-device opinion</button>
+                </div>
+                <p class="review-warning" id="review-meaning-privacy">To use another assistant, save only to an approved private folder outside sync. Use a fresh conversation with an approved free or offline assistant. Studio uploads nothing.</p>
+                <button class="border" id="review-meaning-download" aria-describedby="review-meaning-privacy">Download second-opinion.txt ↓</button>
+                <label>Open second opinion · JSON up to 32 KiB
+                  <input type="file" id="review-meaning-response" accept=".json,application/json" disabled>
+                </label>
+              </div>
+              <div id="review-meaning-decision" hidden>
+                <p>Assistant feedback. Check it against the sources above.</p>
+                <p id="review-meaning-reason"></p>
+                <p id="review-meaning-citations"></p>
+                <p id="review-meaning-question"></p>
+              </div>
+              <button class="border" id="review-meaning-discard">Discard both requests</button>
+            </div>
+          </section>
+          <div id="review-remedy" hidden>
+            <button class="border" id="review-add-proof">Add missing evidence</button>
+            <button class="border" id="review-return">Return to question</button>
+          </div>
+          <section id="review-other" aria-labelledby="review-other-title" hidden>
+            <h4 id="review-other-title">Check other local evidence</h4>
+            <p>These passages were left out of the evidence list. Studio shows up to three here. Other sources may also be missing. Check figures, dates and decisions against the originals before editing.</p>
+            <div id="review-other-list"></div>
+            <button class="border" id="review-keep">Keep slide unchanged</button>
+          </section>
+          <label class="review-check" id="review-verification" hidden>
+            <input type="checkbox" id="review-verify" autocomplete="off" aria-describedby="review-original-question review-body" disabled>
+            <span>I checked the original and resolved any differences. The quote answers my question and keeps the right dates, scope and conditions.</span>
+          </label>
+          <p>Only use text you have permission to share. Applying replaces this slide’s body. The title and pictures stay the same.</p>
+          <button class="primary" id="review-apply" disabled>Replace slide text</button>
+        </div>
+        <div class="review-current">
+          <div class="current-line"><span>Current slide</span><strong id="review-title"></strong></div>
+          <p id="review-original"></p>
+          <div id="review-audit"></div>
+        </div>
+        <div id="review-deck"></div>
+      </section>
+    </div>
+    <div class="research-foot">
+      <p id="review-status" role="status" aria-atomic="true"></p>
+      <button id="review-done">Close</button>
+    </div>
+  </dialog>
+  <dialog id="dialog" aria-labelledby="section-position section-name motion-title" aria-describedby="motion-scope">
+    <div class="toolbar">
+      <div><span class="eyebrow" id="section-position"></span><strong id="section-name"></strong></div>
+      <button id="dismiss" aria-label="Close animation settings">×</button>
+    </div>
+    <div class="motion-heading">
+      <h2 id="motion-title">Add an animated demonstration?</h2>
+      <button id="plan-section" aria-haspopup="dialog" class="primary">Plan with assistant</button>
+    </div>
+    <p id="motion-scope">Style, pace and video apply only to this section. Keep the storyboard to save your edits in this session.</p>
+    <p id="motion-review" hidden>Slide text changed. Review the saved scenes against the source slides, keep the storyboard and reopen it to export.</p>
+    <div class="story-grid">
+      <section aria-label="Storyboard">
+        <div class="scene-heading">
+          <strong id="scene-total" aria-live="polite"></strong>
+          <button id="pitch-story" class="border" aria-describedby="pitch-hint">Draft a pitch</button>
+          <button id="reset-scenes">Restore auto draft</button>
+        </div>
+        <p class="hint" id="pitch-hint">Use a pitch for sections that ask for a decision. Restore the slide order for other stories. Both buttons replace draft edits.</p>
+        <div id="pace" role="group" aria-label="Section pace" aria-describedby="pace-hint">
+          <strong>Pace</strong>
+          <button class="border" id="pace-quick" value="quick">Quick</button>
+          <button class="border" id="pace-relaxed" value="relaxed">Relaxed</button>
+          <span class="hint" id="pace-label"></span>
+        </div>
+        <p class="hint" id="pace-hint">Quick is the default. Choosing a pace resets every scene’s timing in this section.</p>
+        <div id="scenes" role="group" aria-label="Select a scene"></div>
+        <div class="scene-tools">
+          <label>Role
+            <select id="scene-role">
+              <option>Opening</option><option>Context</option><option>Step</option>
+              <option>Evidence</option><option>Outcome</option><option>Takeaway</option>
+            </select>
+          </label>
+          <label>Seconds
+            <input id="scene-seconds" type="number" min="2" max="15" step="1" required aria-describedby="scene-warnings">
+          </label>
+          <div class="move">
+            <button class="border" id="earlier" aria-label="Move scene earlier" title="Move earlier">←</button>
+            <button class="border" id="later" aria-label="Move scene later" title="Move later">→</button>
+            <button class="border" id="remove-scene" aria-label="Remove scene">Remove</button>
+          </div>
+        </div>
+        <label>Scene title
+          <input id="scene-title" type="text" maxlength="90" required aria-describedby="scene-warnings">
+        </label>
+        <label>On-screen text
+          <textarea id="scene-body" rows="3" maxlength="320"></textarea>
+        </label>
+        <details id="scene-source">
+          <summary>View source slide</summary>
+          <strong id="source-title"></strong>
+          <p id="source-body"></p>
+        </details>
+        <div class="scene-tools">
+          <label>Source for a new scene<select id="add-source"></select></label>
+          <button id="add-scene" class="border">+ Add scene</button>
+        </div>
+        <ul id="scene-warnings" aria-label="Storyboard checks" aria-live="polite" aria-atomic="true"></ul>
+      </section>
+      <section aria-label="Video preview">
+        <div id="styles" role="group" aria-label="Animation style"></div>
+        <canvas id="preview" width="960" height="540" role="img" aria-label="Animation preview"></canvas>
+        <div class="actions">
+          <button class="border" id="pause">Play preview</button>
+          <button class="primary" id="video">Save video ↓</button>
+          <button class="border" id="brief">Footage brief ↓</button>
+        </div>
+        <p class="privacy">Video is made locally and downloads separately. The optional Wan footage brief downloads as text. Review it before sharing.</p>
+        <div id="motion-status" role="status"></div>
+        <details id="assistant-story">
+          <summary>Use my AI assistant</summary>
+          <p>Review this section’s text for private details before sharing the request with your assistant. Studio sends nothing.</p>
+          <button class="border" id="story-request">Download request ↓</button>
+          <label>Open assistant response
+            <input type="file" id="story-response" accept=".json,application/json" aria-describedby="response-hint">
+          </label>
+          <p id="response-hint">JSON up to 32 KiB. A section plan opens for review. A written storyboard replaces your draft in the editor. Check it before keeping.</p>
+          <p id="response-status" role="status"></p>
+        </details>
+      </section>
+    </div>
+    <div class="toolbar story-footer">
+      <button id="skip">Skip animation</button>
+      <button id="remove-motion" hidden>Remove animation</button>
+      <span id="draft-status" role="status"></span>
+      <button class="primary" id="apply">Keep storyboard</button>
+    </div>
+  </dialog>
+  <dialog id="coach" aria-labelledby="coach-heading" aria-describedby="coach-context">
+    <div class="toolbar">
+      <span id="coach-context" dir="auto"></span>
+      <button id="coach-close" aria-label="Close section assistant">×</button>
+    </div>
+    <h2 id="coach-heading" tabindex="-1" autofocus>What should this section do?</h2>
+    <div id="coach-setup">
+      <p>Choose a goal. Preview the scene order, timing and style before changing your draft.</p>
+      <fieldset id="coach-goals">
+        <legend>Animation goal</legend>
+        <label>
+          <input type="radio" name="coach-goal" value="brief" checked>
+          <span><strong>Give a short overview</strong>Bring the main points into focus.</span>
+        </label>
+        <label>
+          <input type="radio" name="coach-goal" value="pitch">
+          <span><strong>Make a case for approval</strong>Connect the evidence to a decision.</span>
+        </label>
+        <label>
+          <input type="radio" name="coach-goal" value="explain">
+          <span><strong>Explain step by step</strong>Give each step room to breathe.</span>
+        </label>
+      </fieldset>
+      <button class="primary" id="coach-local" aria-describedby="coach-local-note">Plan offline</button>
+      <p id="coach-local-note">Use built-in rules. No AI model needed.</p>
+      <div id="coach-device-box">
+        <p id="coach-device-note"></p>
+        <button class="border" id="coach-device" aria-describedby="coach-device-note" hidden>Plan with on-device AI</button>
+      </div>
+    </div>
+    <p id="coach-status" role="status" aria-atomic="true" tabindex="-1"></p>
+    <button id="coach-stop" class="border" hidden>Stop planning</button>
+    <div id="coach-preview" hidden>
+      <div id="coach-summary"></div>
+      <p id="coach-reason"></p>
+      <ol id="coach-scenes" aria-label="Proposed scenes"></ol>
+      <p id="coach-omitted"></p>
+      <ul id="coach-warnings" aria-label="Things to check"></ul>
+      <details id="coach-log"><summary>How this draft was planned</summary><ol id="coach-steps"></ol></details>
+      <p id="coach-effect"></p>
+      <div class="coach-footer">
+        <button class="border" id="coach-back">Plan again</button>
+        <button class="primary" id="coach-use" aria-describedby="coach-effect">Use draft</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="status" role="status"></div>
+</body>
+</html>
