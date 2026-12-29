@@ -1,6 +1,17 @@
 {
   "name": "ppt-slides-designer-tone",
-  "version": "0.3.0",
-  "description": "Build visual brand guides and interactive slide previews with local PowerPoint export.",
-  "skills": "./skills/"
+  "version": "0.6.2",
+  "description": "Make a PowerPoint, Google Slides or Canva presentation from your sources. Start with an interactive HTML deck and choose an export.",
+  "skills": "./skills/",
+  "onboardingSkill": "./skills/set-up-tone-studio/SKILL.md",
+  "interface": {
+    "displayName": "Tone Studio · HTML to PowerPoint, Google Slides & Canva",
+    "shortDescription": "Create slides in HTML first, then export your chosen format.",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "Use Tone Studio to make a PowerPoint from my brief.",
+      "Use Tone Studio for Google Slides. Find the key message in my data.",
+      "Use Tone Studio for Canva. Show me the HTML deck first."
+    ]
+  }
 }

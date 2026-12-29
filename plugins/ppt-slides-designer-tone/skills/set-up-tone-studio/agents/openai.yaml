@@ -1,0 +1,6 @@
+interface:
+  display_name: "Set up Tone Studio"
+  short_description: "Choose when to use Tone Studio for presentations"
+  default_prompt: "Use $set-up-tone-studio to show my presentation preferences for this project."
+policy:
+  allow_implicit_invocation: false

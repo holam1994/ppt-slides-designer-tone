@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const path=require('node:path');
-const skill=path.resolve(__dirname,'../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone');
+const skill=path.resolve(__dirname,'../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva');
 const {create,parseUniqueJSON}=require(path.join(skill,'studio/evidence.js'));
 const {session}=require(path.join(skill,'scripts/evidence-agent.cjs'));
 const quote='A transcript is available for download.';

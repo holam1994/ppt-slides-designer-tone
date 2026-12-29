@@ -11,7 +11,7 @@ from pptx import Presentation
 from playwright.sync_api import sync_playwright
 
 STUDIO = (Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone'
-          / 'skills/ppt-slides-designer-tone/studio')
+          / 'skills/html-to-ppt-google-slides-canva/studio')
 
 
 def word(compression=ZIP_DEFLATED, prefix='', extra=None):
@@ -116,10 +116,16 @@ def run(page):
     for styles in ['<style>.note{display:none}</style>', '<link rel=stylesheet href="test.css">','<div style="opacity:0">']:
         assert 'Styles' in read('.html',styles+'<p class="note">Secret</p>',False)
     assert read('.htm', '<p>Sample</p>')[0][1] == 'Sample'
+    assert read('.htm','<p>Visible</p><dialog>PRIVATE</dialog><details>PRIVATE</details>') == [('Page excerpt 1','Visible')]
+    assert read('.htm','<details open><p>Visible</p></details>') == [('Page excerpt 1','Visible')]
     assert read('.srt', '1\n00:01:10,000 --> 00:01:11,000\nOne <b>minute</b>')[0][1] == 'One minute'
     assert read('.vtt', 'WEBVTT\n\n00:01.000 --> 00:04.000\nHeading')[0][1] == 'Heading'
     for ext, source in [
             ('.csv', 'private\u202e'), ('.csv', b'\xff'), ('.csv', 'X\n'*501),
+            ('.csv', 'hidden\u2060value'), ('.csv', 'hidden\U000e0061value'),
+            ('.docx', word(extra='WORD/document.xml')), ('.docx', word(extra='ppt/presentation.xml')),
+            ('.docx', word(extra='word/activeX/activeX1.bin')),
+            ('.docx', word(extra='word/embeddings/oleObject1.bin')),
             ('.csv', '"open'), ('.csv', r'C:\private'), ('.vtt', 'bad timing'),
             ('.docx', word(prefix='<!DOCTYPE document>')), ('.docx', word(extra='../foo')),
             ('.docx', word(extra='word/vbaProject.bin')), ('.docx', word()[:-4]),

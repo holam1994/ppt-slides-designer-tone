@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const root='../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/';
+const root='../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/';
 const {create}=require(root+'evidence.js');
 const quick=require(root+'quick.js');
 function lookup(query,documents,semantic=false){

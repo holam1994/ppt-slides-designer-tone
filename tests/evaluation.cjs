@@ -1,6 +1,6 @@
 /* An offline diagnostic of retrieval, not of the host model. No user inputs. */
 'use strict';
-const {create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const {create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 const check=require('node:assert/strict');
 const fixtures=[
   {name:'walks',text:[

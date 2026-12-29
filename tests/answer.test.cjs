@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {create}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
-const {session}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/scripts/evidence-agent.cjs');
+const {create}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
+const {session}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/evidence-agent.cjs');
 function setup(query,passages,citations=[1],body=passages[0]){
   const db=create(),slide={id:'s',title:'Review',body:'Original'};
   db.add('Approved',{format:'tone-evidence-v1',records:passages.map((text,i)=>({text,locator:'Page '+(i+1)})),warnings:[]});
@@ -143,7 +143,7 @@ test('An attached month ending cannot let an unrelated reporting month through',
   const q='जूनमध्ये किती कर्मचाऱ्यांनी प्रशिक्षण पूर्ण केले?';
   blocked(q,'Trong tháng Năm, 38 nhân viên hoàn thành khóa đào tạo.');
   valid(q,'Trong tháng Sáu, 24 nhân viên hoàn thành khóa đào tạo.');
-  const {calendar}=require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/qualifiers.js');
+  const {calendar}=require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/qualifiers.js');
   assert.equal(calendar('जानेवारीमध्ये जूनसाठी मेमध्ये'),'january june may');
   assert.equal(calendar('कंपनीमध्ये'),'कंपनीमध्ये');
 });

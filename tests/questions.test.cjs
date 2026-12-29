@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Questions = require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/questions.js');
-const Evidence = require('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/evidence.js');
+const Questions = require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/questions.js');
+const Evidence = require('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/evidence.js');
 
 // Small DOM stand-in for keyboard, state and event tests without a browser dependency.
 class Element extends EventTarget {

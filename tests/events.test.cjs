@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
-const file=require.resolve('../plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/events.js');
+const file=require.resolve('../plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/events.js');
 const {compile,classifyStatement}=require(file);
 
 test('Both module formats expose a reusable, local stage check',()=>{

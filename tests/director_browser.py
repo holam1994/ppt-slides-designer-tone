@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-SOURCE = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/index.html'
+SOURCE = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/index.html'
 MODEL = """
 window.readiness='downloadable';
 window.created=window.destroyed=0;

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-SKILL = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone"
+SKILL = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva"
 sys.path.insert(0, str(SKILL / "scripts"))
 from pack import PlanError, main, pack
 
@@ -75,6 +75,44 @@ class PackTests(unittest.TestCase):
             result = pack(self.plan if plan is None else plan, self.assets)
         self.assertNotIn(CANARY, logs.getvalue())
         return result
+
+    def test_focus_is_a_label_and_requires_real_row(self):
+        self.plan['strategy'] = {'who':'Operations team','audience':'approval','goal':'Where is the highest cost?'}
+        x = {'kind':'table','basis':'Observed','source':'April 2026','unit':'HKD','title':'Cost',
+             'focus':'West','annotation':'50 HKD below East',
+             'rows':[{'label':'East','value':150},{'label':'West','value':100}]}
+        self.part['slides'].append({**self.slide,'id':'cost','exhibit':x})
+        project=self.build()
+        self.assertEqual('Operations team',project['strategy']['who'])
+        self.assertEqual(x,project['sections'][0]['slides'][1]['exhibit'])
+        x['focus']='North'
+        with self.assertRaises(PlanError):
+            self.build()
+        x.update(focus='West',whole=True,unit='%')
+        with self.assertRaises(PlanError):
+            self.build()
+
+    def test_editable_visual_and_strategy(self):
+        self.plan['strategy'] = {'audience': 'approval', 'goal': 'Choose a walk', 'secret': CANARY}
+        x = {'kind': 'bars', 'basis': 'Target', 'source': 'April log', 'unit': 'people',
+             'title': 'Bookings', 'rows': [{'label': 'Inlet', 'value': 17, 'hidden': CANARY},
+                                            {'label': 'Hill', 'value': 25}]}
+        slide = {**self.slide, 'id': 'details', 'exhibit': x}
+        self.part['slides'].append(slide)
+        built = self.build()
+        self.assertNotIn(CANARY, json.dumps(built))
+        self.assertEqual('Target', built['sections'][0]['slides'][1]['exhibit']['basis'])
+        self.assertEqual('approval', built['strategy']['audience'])
+        for invalid in [-1, 1.123, True, '19', float("inf"), float("nan")]:
+            x['rows'][0]['value'] = invalid
+            with self.assertRaises(PlanError):
+                self.build()
+        x.update(kind='steps', rows=[{'label': 'Book', 'value': 'Pick a route'},
+                                     {'label': 'Go', 'value': 'Meet at the dock'}])
+        self.assertEqual('', self.build()['sections'][0]['slides'][1]['exhibit']['unit'])
+        self.slide['exhibit'] = x
+        with self.assertRaises(PlanError):
+            self.build()
 
     def test_pack_strips_metadata_and_preserves_logo_transparency(self):
         original = copy.deepcopy(self.plan)
@@ -154,23 +192,66 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(PlanError):
             self.build()
 
+    def test_content_background_is_independent_and_uses_cleared_image_rules(self):
+        bg = {"selected": 1, "options": [self.item, {**self.item, "credit": "Dawn", "draft": CANARY}]}
+        content = {"id": "study", "title": "Morning tide", "slots": [self.slot], "background": bg}
+        self.part["slides"].append(content)
+        for layout in ("auto", "feature", "evidence", "comparison", "statement"):
+            content["layout"] = layout
+            result = self.build()["sections"][0]["slides"][1]
+            self.assertEqual(result["layout"], layout)
+            self.assertEqual(result["slots"][0]["selected"], 0)
+            self.assertEqual(result["background"]["selected"], 1)
+            choice = result["background"]["options"][1]
+            self.assertEqual(choice["credit"], "Dawn")
+            self.assertEqual(set(choice), {"credit", "src"})
+            self.assertNotIn(CANARY.encode(), base64.b64decode(choice["src"].split(",")[1]))
+            self.assertNotIn(CANARY, json.dumps(result))
+        for bad in (None, [], "other", True):
+            content["layout"] = bad
+            with self.assertRaises(PlanError):
+                self.build()
+        del content["layout"]
+        for bad in (None, {}, [], {"selected": 1}, {**bg, "selected": 2}, {**bg, "selected": True},
+                    {**bg, "upload": CANARY}, {"options": [{**self.item, "cleared": False}]},
+                    {"options": [{**self.item, "source": "file:///demo"}]},
+                    {"options": [{**self.item, "src": CANARY}]}):
+            content["background"] = bad
+            with self.assertRaises(PlanError):
+                self.build()
+        del content["background"]
+        legacy = self.build()["sections"][0]["slides"][1]
+        self.assertNotIn("background", legacy)
+        self.assertNotIn("layout", legacy)
+        for key, value in (("layout", "feature"), ("background", bg)):
+            self.slide[key] = value
+            with self.assertRaises(PlanError):
+                self.build()
+            del self.slide[key]
+
     def test_brand_only_and_documented_example(self):
         project = self.build({"brand": self.brand, "title": "A sheet"})
         self.assertNotIn("sections", project)
         self.assertEqual(project["brand"]["sources"], self.brand["sources"])
         guide = (SKILL / "references/project.md").read_text(encoding="utf-8")
-        example = json.loads(re.search(r'```json\s+(.*?)\s+```', guide, re.S)[1])
-        for name in ("bay.jpg", "sand.jpg", "dunes.jpg"):
-            Image.new("RGB", (20, 20), "#776644").save(self.assets / name)
-        choices = self.build(example)["sections"][0]["slides"][0]["slots"][0]["options"]
-        self.assertEqual(len(choices), 3)
+        example, content = [json.loads(block) for block in re.findall(r'```json\s+(.*?)\s+```', guide, re.S)[:2]]
+        example["sections"][0]["slides"].append(content)
+        for item in nodes(example):
+            if "file" in item:
+                self.assertRegex(item["file"], r"^[a-z-]+\.(png|jpg)$")
+                Image.new("RGB", (20, 20), "#776644").save(self.assets / item["file"])
+        opener, detail = self.build(example)["sections"][0]["slides"]
+        self.assertEqual(len(opener["slots"][0]["options"]), 3)
+        self.assertEqual(len(detail["background"]["options"]), 3)
+        self.assertEqual(detail["background"]["selected"], 1)
+        self.assertEqual(detail["layout"], "evidence")
 
     def test_rejects_private_or_ambiguous_citations_everywhere(self):
         invalid = (
-            "file:///some/folder", r"C:\Users\Somebody\image.png", r"\\host\art", "/Users/name/doc",
+            "file:///some/folder", "C:" + r"\Users\Somebody\image.png", r"\\host\art", "/" + "Users/name/doc",
             "http://example.com/", "https://127.0.0.1/", "https://[::1]/", "https://10.0.0.3/",
             "https://localhost/", "https://host.local/", "https://host.internal/", "https://host.home/",
-            "https://host.lan/", "https://host.onion/", "https://admin:pass@example.com/",
+            "https://host.lan/", "https://host.onion/", "https://" + "admin:pass@example.com/",
             "https://example.com:444/", "https://example.com?a=b", "https://example.com#x",
             "https://example.com/../x", "https://example.com/%2E%2E/x", "https://example.com/.hidden",
             "https://example.com/account/notes", "https://example.com/Users/name", "https://example.com//host",
@@ -228,6 +309,25 @@ class PackTests(unittest.TestCase):
                 with self.assertRaises(PlanError):
                     self.build()
                 obj[key] = old
+
+    def test_primary_output_is_standalone_private_html(self):
+        plan = self.root / "plan.json"
+        self.plan["title"] = "My spring review"
+        plan.write_text(json.dumps(self.plan), encoding="utf-8")
+        out = self.root / "Review.html"
+        with patch.object(sys, "argv", ["pack.py", str(plan), str(self.assets), str(out)]), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            main()
+            page = out.read_text(encoding="utf-8")
+            self.assertIn('id="tone-project"', page)
+            self.assertIn("My spring review", page)
+            self.assertNotIn('src="studio.js"', page)
+            for option in ("pptx", "google-slides", "canva"):
+                self.assertIn('id="' + option + '"', page)
+            self.assertEqual(list(self.root.glob("*.json")), [plan])
+            with self.assertRaises(SystemExit):
+                main()
+            self.assertEqual(out.read_text(encoding="utf-8"), page)
 
     def test_cli_errors_do_not_disclose_input_or_overwrite(self):
         infile = self.root / (CANARY + ".json")

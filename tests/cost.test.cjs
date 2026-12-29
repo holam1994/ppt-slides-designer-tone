@@ -6,13 +6,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
-const prefix = 'plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/';
+const prefix = 'plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/';
 
 function inventory() {
   // Use the intended distribution set in a checkout, every file in an extracted build.
   if (fs.existsSync(path.join(root, '.git'))) {
-    return execFileSync('git', ['-c','core.excludesFile='+(process.platform==='win32'?'NUL':'/dev/null'),
+    const tracked = execFileSync('git', ['-c','core.excludesFile='+(process.platform==='win32'?'NUL':'/dev/null'),
       'ls-files','--cached','--others','--exclude-standard','-z'], {cwd:root, encoding:'utf8'}).split('\0').filter(Boolean);
+    // Only omit a missing pre-rename path when its replacement is checked below.
+    const former='plugins/ppt-slides-designer-tone/skills/'+'ppt-slides-designer-tone/';
+    return tracked.filter(name=>{
+      if (!name.startsWith(former) || !tracked.includes(prefix+name.slice(former.length))) return true;
+      return !!fs.lstatSync(path.join(root,name),{throwIfNoEntry:false});
+    });
   }
   const names = [];
   function visit(folder) {
@@ -67,7 +73,7 @@ test('release inventory has no known funding, model distribution or runtime netw
   for (const file of ['studio/director.js','studio/coach.js','scripts/section-agent.cjs','references/section-agent.md']) {
     assert(names.includes(prefix+file), 'Section planner file missing');
   }
-  for (const rel of ['studio/index.html','studio/evidence.js','studio/answers.js','studio/events.js','studio/alignment.js','studio/metrics.js','studio/qualifiers.js','scripts/research.py','SKILL.md']) {
+  for (const rel of ['scripts/html_deck.py','studio/index.html','studio/evidence.js','studio/answers.js','studio/events.js','studio/alignment.js','studio/metrics.js','studio/qualifiers.js','scripts/research.py','SKILL.md']) {
     assert(names.includes(prefix+rel), 'Required runtime file missing');
   }
   for (const name of names) {

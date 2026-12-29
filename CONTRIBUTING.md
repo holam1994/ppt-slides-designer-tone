@@ -14,7 +14,7 @@ A reproducible bug, clearer instructions or a small test case can help as much a
 ## Submit a change
 
 1. Fork this repository and make a branch in your fork. No access to the main repository is needed.
-2. Keep the change focused. The Studio lives in `plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio`. The adjacent `references` directory documents the behavior.
+2. Keep the change focused. The Studio lives in `plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio`. The adjacent `references` directory documents the behavior.
 3. Add or adapt a test. Run the relevant checks below. Mention any checks you could not run.
 4. The ignore file excludes new files by default. Add a narrow exception for each new public file and any required parent directories. Check `git status --short` and `git diff --cached`. Avoid a blanket force-add.
 5. Open a pull request against `main`. Explain the user-visible change, tests and any effect on privacy, cost or offline use. A maintainer reviews changes before merging.
@@ -38,7 +38,7 @@ python -B tests/browser.py
 python -B tests/director_browser.py
 ```
 
-The two browser commands use Edge by default. Add `--channel chrome` for Chrome. The optional scanner suite requires a separately built reader. See the [reader guide](plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/references/offline-reader.md).
+The two browser commands use Edge by default. Add `--channel chrome` for Chrome. The optional scanner suite requires a separately built reader. See the [reader guide](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/offline-reader.md).
 
 ## Keep the project easy to run
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
-SOURCE = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone/studio/index.html'
+SOURCE = Path(__file__).resolve().parents[1] / 'plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/index.html'
 MAY = 'In May, 23 visitors attended the fair.'
 JUNE = 'The report shows 41 visitors attended the fair in June.'
 QUERY = 'How many visitors attended the fair in June?'
@@ -25,10 +25,12 @@ def check(page, entry):
         }});
         Object.defineProperty(window,'LanguageModel',{value:{
           availability:async()=>window.mode,
-          create:async()=>{
+          create:async settings=>{
+            window.systemNotes=settings.initialPrompts;
             window.calls.push('create');
             return {destroy(){window.calls.push('destroy');},
               async prompt(t,opts){
+                window.constraints=opts.responseConstraint;
                 window.calls.push('prompt');
                 if (window.pause) return new Promise(resolve=>window.resume=resolve);
                 const sample=JSON.parse(t.split('\\n\\n').at(-3));
@@ -98,6 +100,9 @@ def check(page, entry):
     expect(el('reply')).to_have_value('')
     expect(el('query')).to_have_value('')
     expect(el('text')).to_have_value('')
+    el('file').set_input_files(dict(name='sample.txt',mimeType='text/plain',buffer=b'Note: \xff'))
+    expect(el('status')).to_contain_text('UTF-8')
+    expect(el('add')).to_be_disabled()
     el('file').set_input_files(dict(name='secret.csv', mimeType='text/csv',buffer=('PRIVATE,99\n'+JUNE+'\n"'+MAY+'"\n').encode()))
     expect(el('file-count')).to_contain_text('3 passages')
     expect(el('file-preview')).to_contain_text('PRIVATE')
@@ -119,6 +124,9 @@ def check(page, entry):
     expect(el('apply')).to_be_disabled()
     submit('~~~')
     expect(el('status')).to_contain_text('full reply')
+    submit(reply(status='missing',body='',citations=[],question='Which date\u2060?'))
+    expect(el('status')).to_contain_text('plain text')
+    expect(el('followup')).to_be_hidden()
     correct = reply(status='supported',body=JUNE,citations=[1],question='')
     submit(chr(96)*3+'json\n'+correct+'\n'+chr(96)*3)
     expect(el('body')).to_have_text(JUNE)
@@ -143,6 +151,12 @@ def check(page, entry):
     click('device-run')
     expect(el('body')).to_have_text(MAY)
     expect(el('apply')).to_be_disabled()
+    system = page.evaluate('window.systemNotes')
+    assert len(system) == 1 and system[0]['role'] == 'system'
+    assert 'untrusted' in system[0]['content'] and MAY not in system[0]['content']
+    schema = page.evaluate('window.constraints')
+    assert schema['additionalProperties'] is False
+    assert schema['properties']['citations']['items']['maximum'] == 1
     assert page.evaluate('calls.filter(c=>c==="destroy").length') == 2
     el('verify').check()
     el('query').fill('Edited question')

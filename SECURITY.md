@@ -4,7 +4,26 @@
 
 On GitHub, open **Security → Report a vulnerability** if available. Include the version, impact and a minimal fictional reproduction. Do not include credentials, private decks, source files, personal information or private links. If private reporting is unavailable, request a private contact method without describing the vulnerability in public.
 
+## Verify a release
+
+Choose a numbered release and the named ZIP under **Assets** from the [official repository](https://github.com/holam1994/ppt-slides-designer-tone/releases). GitHub’s automatically generated source archives are different files. Use a current [GitHub CLI](https://cli.github.com/manual/gh_release_verify-asset) from a trusted installation. These explicit checks contact GitHub for release information. Studio never runs them.
+
+For the v0.6.2 release, run both commands from the download folder before extracting the file. When checking a newer release, use its exact tag and matching ZIP name.
+
+```sh
+gh release verify v0.6.2 --repo github.com/holam1994/ppt-slides-designer-tone
+gh release verify-asset v0.6.2 ppt-slides-designer-tone-v0.6.2.zip --repo github.com/holam1994/ppt-slides-designer-tone
+```
+
+Both commands must succeed. If either fails, stop and check the official tag, filename and attestation. Never run verification code from an unverified ZIP. From an independently trusted checkout you can use `python tools/verify_release.py v0.6.2 PATH_TO_NAMED_ZIP` for the same checks. Use a trusted CLI on your executable path. A [GitHub release attestation](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) binds the tag, commit and assets. It does not certify safety or prove a particular person signed the Git tag.
+
+The original v0.3.0 was published before release immutability. Its named ZIP has SHA-256 `8978db5a39a7227b47379f3c4bd6e8e4454ee2e48b0f7ac27e1e162fa06f699b`. This digest supports a byte comparison only. There is no retroactive signature. Re-export older decks from an updated Studio before sharing sensitive images.
+
 ## Data boundaries
+
+**Choose what leaves your device.** Save private JSON keeps alternate pictures, uploads and source notes. The editable PowerPoint contains cropped pictures and editable objects. For a picture-only copy, use Safe Share. This renders visible slide pixels, including anything confidential that you can see. Neither mode redacts visible data. Keep downloads outside synced folders if required. Verify the final file before sending.
+
+**Inputs and AI.** Office files containing macros or certain embedded objects, invalid UTF-8 and some hidden characters can be rejected. Use a trusted clean export or paste the visible excerpt. Inspect extracted text manually, including content hidden by formatting. Local filtering cannot identify every hidden instruction or sensitive detail. Treat source text and assistant replies as data. Review each quote. Only save an AI request or copy material when the destination is approved.
 
 **Optional semantic search.** Downloading the separate public model files exposes connection details to their host. Studio never fetches a model. Its optional E5 request saves the complete query and every approved passage in the active section, including passages that were never pinned. Use only private local folders outside sync and repositories. The helper reads the two pinned files, validates their checksums, processes the request locally and writes only an opaque request ID, format and ordered scores. Keep both JSON files private and delete them after review. They can persist after Studio closes. An ID prevents accidental reuse across sessions but does not authenticate a score file. Only import your own local output. Keep using built-in search if local file handling is unsuitable.
 
@@ -23,6 +42,10 @@ Local evidence belongs to a section in the active tab. Clearing evidence leaves 
 The dataset helper is separate from Studio. It only accepts a strict fictional-example schema and cannot establish that a human actually gave consent. Review every row and storage location. It has no training or upload operation.
 
 ## Maintainer release procedure
+
+Run `python -B tests/test_supply_chain.py` and the cost checks on both the checkout and the extracted archive. The tests flag unexpected direct Python imports, common package and executable types, some credential patterns and local paths. They cannot audit every dependency, the user's environment, transitive imports or known vulnerabilities. Review package versions, advisories, licenses and integrity before installing optional dependencies. Keep any extra scanners offline and outside the distribution. The browser-only sample needs no packages.
+
+Use a pull request for main. Inspect the full change, resolve discussions, and review the exact merged revision. Keep Actions off. Prepare release notes and the named ZIP on a draft, check the asset against the merged revision, then publish the immutable release only with authorization. Verify both the published release and the freshly downloaded named asset. Corrections require a new release.
 
 **Stop if a charge to the maintainer is possible or unknown.** Do not enable hosted jobs, paid storage, Git LFS, paid deployments, subscriptions, free trials with billing, automatic overages, metered APIs or shared service keys. Do not fund a proxy for optional features. Use offline builds and direct, separately initiated publisher downloads for optional models. Keep search, export and code-based motion available locally. If a service changes its terms, disable that route until a zero-charge alternative is verified.
 

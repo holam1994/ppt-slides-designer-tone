@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 650" width="1500" height="650" role="img" aria-labelledby="title desc">
+<title id="title">From your sources to a finished presentation</title>
+<desc id="desc">Share a website, past images, data, a brochure or a brand guide. Ask AI to finish an interactive HTML deck. Export to PowerPoint or import the PPTX into Google Slides or Canva.</desc>
+<defs>
+ <clipPath id="cover"><rect width="265" height="292"/></clipPath>
+ <g id="shore" clip-path="url(#cover)">
+  <path fill="#80b7ae" d="M0 0h265v292H0z"/>
+  <circle fill="#fff1c9" cx="177" cy="88" r="47"/>
+  <path fill="#487973" d="M0 71L35 67 85 96 111 96 132 112 175 128 211 143 0 150Z"/>
+  <path fill="#123e40" d="M155 150L200 121 215 120 265 85V161H155Z"/>
+  <path fill="#20615e" d="M0 142H265V296H0Z"/>
+  <path fill="#ecd3a1" d="M0 291V157Q36 197 151 199T155 229Q60 251 117 292Z"/>
+  <path fill="#a0d2c4" d="M0 155Q72 193 162 194T168 232Q84 256 127 292H110Q67 252 144 231Q241 202 143 201Q41 195 0 161Z"/>
+  <path stroke="#fdf7e5" stroke-width="2" d="M119 161h50m-26 6h22m11 3h30m-11-18h23m-146 0h20m-24 4h9"/>
+  <path fill="#fdf7e5" d="M85 140h23v-22H85zM91 118h11V74H91zM89 70h15v-9H89z"/>
+  <path fill="#ac4022" d="M86 61l10-10 11 10zM87 69h19v7H87zM91 90h11v9H91z"/>
+  <path fill="#123e40" d="M0 108L48 119 83 117 110 131 151 143H0Z"/>
+ </g>
+ <path id="arrow" d="M0 0h85m-20-17L85 0 65 17" fill="none" stroke="#a43b21" stroke-width="5"/>
+</defs>
+<path fill="#f8f4e9" d="M0 0h1500v650H0z"/>
+<g font-family="Arial, sans-serif" fill="#103f42">
+ <text x="56" y="86" font-family="Georgia,serif" font-size="65" font-weight="bold">From your sources to a finished deck</text>
+ <text x="60" y="141" font-size="30">Let AI build it for you, or choose the details yourself.</text>
+ <path d="M60 180H1440" stroke="#9aac9f" stroke-width="2"/>
+ <g font-weight="bold" font-size="24" letter-spacing="2" fill="#92361f">
+  <text x="60" y="232">01  /  SHARE SOURCES</text>
+  <text x="503" y="232">02  /  INTERACTIVE HTML</text>
+  <text x="1132" y="232">03  /  EXPORT</text>
+ </g>
+ <g transform="translate(66 286) rotate(-7 68 109)">
+   <path fill="#fff" stroke="#a5a994" stroke-width="1.6" d="M0 0H172V211H0z"/>
+   <use href="#shore" transform="translate(9 9) scale(.58 .46)"/>
+   <text x="12" y="175" font-size="23" font-family="Georgia,serif" font-weight="bold">Guide</text>
+ </g>
+ <g transform="translate(200 300) rotate(6 78 90)">
+  <path fill="#103f42" d="M0 0H152V192H0z"/>
+  <text x="17" y="44" fill="#f8f4e9" font-size="24" font-weight="bold">Bookings</text>
+  <path stroke="#b9ccc5" stroke-width="2" d="M17 61h119m-119 35h119m-119 35h119m-119 35h119"/>
+  <g font-size="18" fill="white"><text x="17" y="86">Inlet</text><text x="103" y="86">108</text><text x="17" y="121">Cliffs</text><text x="113" y="121">54</text><text x="17" y="156">Estuary</text><text x="113" y="156">38</text></g>
+ </g>
+ <use href="#arrow" x="387" y="391"/>
+ <g transform="translate(503 260)">
+  <path fill="#fff" stroke="#103f42" stroke-width="2" d="M0 0h556v272H0z"/>
+  <use href="#shore" transform="translate(332 1) scale(.842 .925)"/>
+  <text x="23" y="40" letter-spacing="1.5" font-size="16" font-weight="bold">TIDAL FORM</text>
+  <g font-family="Georgia,serif" font-weight="bold" font-size="35">
+   <text x="22" y="100">The inlet drew</text><text x="22" y="143"><tspan fill="#a43b21">54%</tspan> of all</text><text x="22" y="186">bookings</text>
+  </g>
+  <text x="24" y="238" font-size="19">108 of 200 bookings</text>
+ </g>
+ <use href="#arrow" transform="translate(1077 391) scale(.48 .72)"/>
+ <g font-family="Georgia,serif" font-size="38" font-weight="bold">
+  <text x="1132" y="323">PowerPoint</text><text x="1132" y="409">Google Slides</text><text x="1132" y="495">Canva</text>
+ </g>
+ <path d="M1132 352H1440M1132 439H1440" stroke="#9aac9f" stroke-width="2"/>
+ <g font-size="24">
+  <text x="60" y="577">Website, past images, data,</text><text x="60" y="610">brochure or brand guide</text>
+  <text x="503" y="577">Open in a browser. Change pictures,</text><text x="503" y="610">reorder sections or present as is.</text>
+  <text x="1132" y="577">Save a PPTX or import</text><text x="1132" y="610">it into Slides or Canva.</text>
+ </g>
+</g></svg>

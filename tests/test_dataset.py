@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-SKILL = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/ppt-slides-designer-tone"
+SKILL = Path(__file__).resolve().parents[1] / "plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva"
 sys.path.insert(0, str(SKILL / "scripts"))
 import dataset as d
 

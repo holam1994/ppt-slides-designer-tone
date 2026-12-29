@@ -1,0 +1,6 @@
+interface:
+  display_name: "HTML to PowerPoint, Google Slides & Canva"
+  short_description: "Create presentations in HTML, then choose an export"
+  default_prompt: "Use $html-to-ppt-google-slides-canva to make my presentation in interactive HTML first, then offer PowerPoint, Google Slides and Canva."
+policy:
+  allow_implicit_invocation: true
