@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const inNode=typeof module!=='undefined'&&module.exports;
+  const wiki=inNode?require('./wiki.js'):window.ToneWiki;
   const metrics=inNode?require('./metrics.js'):window.ToneMetrics;
   const qualifiers=inNode?require('./qualifiers.js'):window.ToneQualifiers;
   const alignment=inNode?require('./alignment.js'):window.ToneAlignment;
@@ -932,7 +933,7 @@
     return section.some(row=>sentences(row.text).some(line=>
       /\p{Nd}/u.test(line)&&template(line)===sample&&answers.signature(fold(line),metrics)!==value));
   }
-  function checkReply(ticket,data,section){
+  function checkReply(ticket,data,section,guard){
     if(!exactKeys(data,['request','status','body','question','citations']) || data.request!==ticket.key)
       fail('Reply does not match this request. Use the latest file for this slide.');
     const status=data.status,body=plain(data.body,360,true),question=plain(data.question,500,true);
@@ -947,6 +948,11 @@
       fail('Supported replies need a cited quote. Otherwise supply only a follow-up question and citations.');
     const citations=nums.map(i=>copy(ticket.items[i-1])),notes=[],conflicts=[];
     if(status==='supported'){
+      if(!guard.allows(body))notes.push(guard.reason);
+      if(guard.competingScope?.(body))
+        notes.push('The quote may refer to a different place or subject. Confirm the name in the original record before using this figure.');
+        if(guard.dependsOnCode?.(citations))
+          notes.push('The name and the figure are in separate records. Compare both originals, then ask again using the confirmed code.');
       const supports=constraints(ticket.query);
       const quoted=citations.filter(c=>clean(c.text)===clean(body)||sentences(c.text).includes(clean(body)));
       if(quoted.length!==citations.length)
@@ -1101,20 +1107,138 @@
     return '';
   }
 
+  // A place or subject may be absent from the built-in scope vocabulary.
+  // Restrict only the proposed quote. Filtering the ranked list would hide
+  // disagreements and could turn an unrelated passage into a sole answer.
+  function competingScope(query,items){
+    if(items.length<3)return null;
+    const asked=extract(query).tf;
+    const terms=[...asked.keys()].filter(k=>/^\p{Script=Han}{2}$|^[\p{L}\p{M}]{3,}$/u.test(k));
+    if(terms.length<3)return null;
+    const hasFigure=tf=>{
+      for(const k of tf.keys())if(/^\p{Nd}/u.test(k)&&!asked.has(k))return true;
+      return false;
+    };
+    const names=text=>(text.normalize('NFKC').match(/\p{Lu}[\p{L}\p{M}]+/gu)||[]).map(fold);
+    const named=new Set(names(query)),frequency=new Map();
+    let peers=0;
+    for(const {features:{tf},text} of items){
+      const overlap=terms.filter(k=>tf.has(k));
+      if(overlap.length<3||!hasFigure(tf))continue;
+      peers++;
+      for(const k of names(text))if(asked.has(k))named.add(k);
+      for(const k of overlap)frequency.set(k,(frequency.get(k)||0)+1);
+    }
+    // Seek a repeated qualifier in at least two thirds of comparable rows,
+    // with a competing record that lacks it. Avoid arbitrary verb synonyms.
+    const qualifiers=terms.filter(k=>{
+      const count=frequency.get(k)||0;
+      return count>=2&&count<peers&&count*3>=peers*2&&
+        (!/\p{Cased_Letter}/u.test(k)||named.has(k));
+    });
+    if(!qualifiers.length)return null;
+    return line=>{
+      const tf=extract(line).tf;
+      if(!hasFigure(tf))return false;
+      const substitute=names(line).some(k=>!asked.has(k)&&!stop.has(k));
+      return qualifiers.some(k=>{
+        if(tf.has(k))return false;
+        if(named.has(k))return substitute;
+        // A Han bigram can straddle two words after a change of word order.
+        return !/^\p{Script=Han}/u.test(k)||[...k].every(c=>!tf.has(c))||
+          (fold(query).startsWith(k)&&!fold(line).startsWith(k)&&!tf.has([...k][0]));
+      });
+    };
+  }
+
   function create(){
     let sources=[],items=[],pending=null,semantic=null,generation=0,serial=0;
-    let recent=null,searchBound=false;
+    let recent=null,searchBound=false,deep=null;
+    const safeRow=r=>![r.text,r.label,r.locator].some(restricted);
+    let glossary=null;
+    function guardFor(query){
+      glossary??=wiki.build(items.filter(safeRow).map(copy));
+      return {...glossary.guard(query),competingScope:competingScope(query,items),
+        dependsOnCode(citations){
+          const pair=readingPair(query,true);
+          return !!pair&&citations.some(c=>c.id===pair.rows[0].id);
+        }};
+    }
     function lookup(query,mode,scores=null){
+      deep=null;
       searchBound=true;
       const local={query,excluded:[]};
       local.ranked=rank(items,query,mode,scores,local);
+      local.guard=guardFor(query);
+      if(local.guard.reason){
+        const kept=local.ranked.filter(row=>sentences(row.text).some(local.guard.allows));
+        local.blocked=kept.length!==local.ranked.length;
+        local.ranked=kept;
+      }
       local.matches=shortlist(local.ranked,query,local.strong);
       // All screened matches stay local, even when the displayed list changes.
       recent=local;
       return local.matches.map(copy);
     }
     const accepted=new WeakMap();
-    function changed(){recent=null;pending=null;semantic=null;generation++;}
+    // Reading hints only. Match the same visible identifier in a name record and
+    // a separate measurement. Never add these rows to matches or an edit request.
+    function readingPair(query,forReview=false){
+      const cache=recent?.query===query?recent:null;
+      // A manually selected quotation can precede any search. Assess the
+      // same dependency without creating a search or exposing suggestions.
+      if((!cache&&!forReview)||restricted(query)||items.length>128)return null;
+      if(cache&&'pair' in cache)return cache.pair;
+      // Keep separators and combining marks. A slash or period can be part
+      // of an identifier, so never treat a partial match as the same code.
+      const codePattern=/(?<![\p{L}\p{M}\p{Nd}_-])\p{L}[\p{L}\p{M}]{0,9}[-_.\/]\p{Nd}{1,10}\p{Lu}?(?![\p{L}\p{M}\p{Nd}_-])|(?<![A-Za-z0-9_-])(?:[A-Za-z]{1,10}\d{1,10}[A-Za-z]?|\p{Lu}{2,8})(?![A-Za-z0-9_-])/gu;
+      const cleanRows=items.filter(safeRow);
+      // No word boundaries in many CJK records. Only use short literal
+      // identifiers explicitly defined as a code with quotation marks.
+      const literals=new Set();
+      for(const {text} of cleanRows){
+        const m=text.normalize('NFKC').match(/(?:代號|代号|代碼|代码|編號|编号|番号|コード)(?:為|为|是|は|[:：])\s*[「『“]([\p{Script=Han}\p{Script=Katakana}]{2,6})[」』”]/u);
+        if(m)literals.add(m[1]);
+      }
+      const codes=text=>{
+        const original=text.normalize('NFKC');
+        const identifiers=(original.match(codePattern)||[]).filter(s=>
+          !/^(?:Q[1-4]|H[12]|FY\d+|USD|EUR|GBP|HKD|RMB|KPI|ID|AM|PM|QTY)$/i.test(s));
+        return [...new Set([...identifiers,...[...literals].filter(s=>original.includes(s))])];
+      };
+      const wanted=new Set(extract(query).tf.keys());
+      const termsOf=r=>[...r.features.tf.keys()].filter(t=>wanted.has(t)&&
+        (t.length>1||/^\d$/.test(t)));
+      const byCode=new Map(),mentioned=new Set(codes(query));
+      for(const row of cleanRows){
+        const list=codes(row.text);
+        if(list.length!==1||mentioned.has(list[0]))continue;
+        const key=list[0];
+        if(!byCode.has(key))byCode.set(key,[]);
+        const numeric=/\p{Nd}/u.test(row.text.normalize('NFKC').replace(codePattern,' '));
+        byCode.get(key).push({row,numeric,terms:termsOf(row)});
+      }
+      const pairs=[];
+      for(const [code,group] of byCode){
+        if(group.length<2)continue;
+        const labels=group.filter(x=>!x.numeric);
+        const measures=group.filter(x=>x.numeric&&matchesScope(query,x.row.text));
+        if(labels.length!==1||!measures.length)continue;
+        const label=labels[0];
+        // A shared preposition or isolated character is insufficient to identify a subject.
+        const distinct=label.terms.filter(t=>!measures.some(m=>m.terms.includes(t)));
+        if(!distinct.some(t=>t.length>=3||/\p{Script=Han}/u.test(t)))continue;
+        // Weight longer shared words slightly more than short function words.
+        const score=m=>m.terms.reduce((sum,t)=>sum+(label.terms.includes(t)?0:1+Math.min(t.length,10)/20),0);
+        measures.sort((a,b)=>score(b)-score(a));
+        if(!score(measures[0])||measures[1]&&score(measures[0])===score(measures[1]))continue;
+        pairs.push({code,rows:[measures[0].row,label.row]});
+      }
+      const pair=pairs.length===1?pairs[0]:null;
+      if(cache)cache.pair=pair;
+      return pair;
+    }
+    function changed(){recent=null;pending=null;semantic=null;deep=null;glossary=null;generation++;}
     function get(ids){
       if(!Array.isArray(ids)||ids.length<1||ids.length>3||new Set(ids).size!==ids.length)
         fail('Select 1–3 distinct passages for this request.');
@@ -1123,7 +1247,7 @@
     function review(slide,reply){
       if(!pending||pending.ref!==slide||!sameText(pending.slide,stamp(slide)))
         fail('This review is stale. Create a new request for this slide.');
-      const local=checkReply(pending,reply,items);
+      const local=checkReply(pending,reply,items,guardFor(pending.query));
       const check=pending.meaning;
       if(check&&(check.body!==local.body||reply.status!=='supported'||
           JSON.stringify(reply.citations)!==JSON.stringify(check.proposed)))
@@ -1152,6 +1276,55 @@
         return id;
       },
       sources:()=>sources.map(s=>({...s,warnings:[...s.warnings]})),
+      // Temporary, original-only index. Never feed derived notes back into rank or approval.
+      wikiRows:()=>items.filter(safeRow).map(copy),
+      readingPair(query){
+        const pair=readingPair(query);
+        return pair?{code:pair.code,rows:pair.rows.map(copy)}:null;
+      },
+      prepareDeep(query){
+        deep=null;
+        query=plain(query,500);
+        if(!recent||recent.query!==query||pending||semantic) fail('Ask your question again first.');
+        if(items.length<1||items.length>128) fail('Use 1–128 passages for enhanced search.');
+        if(restricted(query)||items.some(r=>!safeRow(r)))
+          fail('Keep private details, links and instructions out of enhanced search. Use the standard check instead.');
+        const request=token();
+        const records=items.map((r,i)=>({id:'r'+(i+1),title:r.label+' · '+r.locator,text:r.text}));
+        const payload={format:'tone-sag2-request-v1',request,query,records};
+        if(new TextEncoder().encode(JSON.stringify(payload)).length>1048576)fail('Reduce the section to 1 MiB for enhanced search.');
+        deep={request,query,generation,recent,ids:new Map(records.map((r,i)=>[r.id,items[i]]))};
+        return payload;
+      },
+      discardDeep(){deep=null;},
+      readDeep(query,reply){
+        const ticket=deep;
+        deep=null;
+        if(!ticket||recent!==ticket.recent||ticket.generation!==generation||plain(query,500)!==ticket.query||
+          !exactKeys(reply,['format','request','ids'])||reply.format!=='tone-sag2-result-v1'||
+          ticket.request!==reply.request||!Array.isArray(reply.ids)||reply.ids.length>10||
+          new Set(reply.ids).size!==reply.ids.length||!reply.ids.every(id=>ticket.ids.has(id)))
+          fail('These results do not match the active search. Start a fresh check.');
+        // The ranker can only suggest reading order. Never accept text, scores or a verdict.
+        const codes=glossary.find(query).filter(page=>page.kind==='code');
+        const mapped=new Set(codes.map(p=>fold(p.definition)));
+        const requireCode=codes.length>0&&mapped.size===1&&!codes.some(p=>p.conflict);
+        const found=reply.ids.map(id=>ticket.ids.get(id)).filter(r=>matchesScope(query,r.text)&&
+          (!requireCode||fold(r.text).split(/[^\p{L}\p{N}_-]+/u).some(word=>mapped.has(word))||
+            codes.some(p=>p.source.id===r.id)));
+        // Keep a strong ordinary match first for single facts. For a shared
+        // code, keep both originals together. Never invent a returned ID.
+        const pair=readingPair(query);
+        // Only prioritize a sole standard match or an unambiguous advantage
+        // in query coverage. Let SAG2 order close paraphrases independently.
+        const tokens=extract(query).tf;
+        const coverage=r=>[...tokens.keys()].filter(t=>r.features.tf.has(t)).length;
+        const top=recent.matches[0];
+        const prefer=top&&(recent.matches.length===1||found.every(r=>r.id===top.id||coverage(top)>coverage(r)));
+        const first=pair?pair.rows:prefer?[top]:[];
+        const lead=first.filter(row=>found.some(f=>f.id===row.id));
+        return [...lead,...found.filter(r=>!lead.some(x=>x.id===r.id))].map(copy);
+      },
       remove(id){
         if(!sources.some(s=>s.id===id)) fail('Source unavailable.');
         sources=sources.filter(s=>s.id!==id);
@@ -1159,7 +1332,7 @@
         changed();
       },
       clear(){sources=[];items=[];changed();searchBound=false;},
-      cancel(keepSearch=false){pending=null;semantic=null;if(!keepSearch)recent=null;},
+      cancel(keepSearch=false){pending=null;semantic=null;deep=null;if(!keepSearch)recent=null;},
       discover(query){
         if(!recent||recent.query!==query)return [];
         const {matches,ranked,reading}=recent;
@@ -1191,7 +1364,7 @@
           if(restricted(row.text)){sensitive=true;hidden.add(row);continue;}
           if(!matchesScope(query,row.text)){hidden.add(row);continue;}
           for(const line of sentences(row.text)){
-            if(!supports(line,true)||!answers.signature(fold(line),metrics))continue;
+            if(!recent.guard.allows(line)||!supports(line,true)||!answers.signature(fold(line),metrics))continue;
             candidates.push({row,line});
           }
         }
@@ -1224,7 +1397,7 @@
         const quotes=[];
         for(const body of lines){
           if(!body||body.length>360||/^(?:…+|\.{3,})$/u.test(body))continue;
-          const v=checkReply(ticket,{request:ticket.key,status:'supported',body,question:'',citations:[1]},items);
+          const v=checkReply(ticket,{request:ticket.key,status:'supported',body,question:'',citations:[1]},items,recent.guard);
           quotes.push({body,eligible:v.canApply});
         }
         return {source:copy(row),quotes};
@@ -1252,6 +1425,7 @@
       },
       clarification(query){
         if(!recent||recent.query!==query)return '';
+        if(recent.blocked&&!recent.matches.length)return recent.guard.reason;
         const pool=recent.matches.length?recent.matches:
           [...new Set([...recent.excluded,...(recent.reading||[]).slice(0,12)])].filter(r=>matchesScope(query,r.text));
         if(recent.matches.length&&recent.matches.some(row=>constraints(query)(row.text,true)))return '';
@@ -1272,6 +1446,7 @@
           'No single statement matched the question. Check the subject, period and wording.'};
       },
       prepareSemantic(query){
+        deep=null;
         searchBound=true;
         recent=null;
         pending=null;

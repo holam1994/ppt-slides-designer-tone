@@ -93,7 +93,64 @@
     return {observe,marks};
   }
 
-  function group(item,nextId,{emu,esc,shape,fill,faces}) {
+  // Canva's importer may drop stroke-only paths. Outline those strokes as
+  // filled polygons in the optional Canva copy, retaining the dash phase.
+  function outline(mark) {
+    const pen=mark.stroke;
+    if(!pen || mark.fill || mark.kind==='text') return [mark];
+    const {x,y,w,h}=mark;
+    let source=mark.path;
+    if (mark.kind==='rect') source=[['moveTo',x,y],['lnTo',x+w,y],['lnTo',x+w,y+h],['lnTo',x,y+h],['close']];
+    if (mark.kind==='ellipse') {
+      source=Array.from({length:40},(_,i)=>[i?'lnTo':'moveTo',x+w*(1+Math.cos(i*tau/40))/2,y+h*(1+Math.sin(i*tau/40))/2]);
+      source.push(['close']);
+    }
+    if(!source || !pen.dash.every(v=>Number.isFinite(v)&&v>0)) return [mark];
+    const packed=[];
+    let path=[],pos,start,step=0,remaining=Infinity;
+    const flush=()=>{
+      if(path.length)packed.push({kind:'path',path,fill:pen});
+      path=[];
+    };
+    function line(to) {
+      const [a,b]=pos,dx=to[0]-a,dy=to[1]-b,len=Math.hypot(dx,dy);
+      if (len>1e-6) {
+        const nx=dy/len*pen.width/2,ny=-dx/len*pen.width/2;
+        let t=0;
+        while (t<len) {
+          const delta=Math.min(remaining,len-t);
+          if (!(step%2) && delta>1e-6) {
+            const x1=a+t/len*dx,y1=b+t/len*dy,x2=a+(t+delta)/len*dx,y2=b+(t+delta)/len*dy;
+            path.push(['moveTo',x1+nx,y1+ny],['lnTo',x2+nx,y2+ny],['lnTo',x2-nx,y2-ny],['lnTo',x1-nx,y1-ny],['close']);
+            if(path.length>=600)flush();
+          }
+          t+=delta;
+          remaining-=delta;
+          if(remaining<=1e-6) {
+            step=(step+1)%pen.dash.length;
+            remaining=pen.dash[step];
+          }
+        }
+      }
+      pos=to;
+    }
+    for(const [cmd,...args] of source) {
+      if(cmd==='moveTo') {pos=start=args;step=0;remaining=pen.dash[0]||Infinity;}
+      else if(cmd==='lnTo') line(args);
+      else if(cmd==='close') line(start);
+      else if(cmd==='cubicBezTo') {
+        const from=pos;
+        for(let i=1;i<=16;i++){
+          const t=i/16,u=1-t;
+          line([0,1].map(k=>u**3*from[k]+3*u*u*t*args[k]+3*u*t*t*args[2+k]+t**3*args[4+k]));
+        }
+      } else unsupported();
+    }
+    flush();
+    return packed.length?packed:[mark];
+  }
+
+  function group(item,nextId,{emu,esc,shape,fill,faces,canva=false}) {
     if (!item.marks?.length) unsupported();
     function geometry(mark) {
       let {kind,x,y,w,h,path}=mark;
@@ -133,7 +190,7 @@
         (pattern?'<a:custDash>'+pattern+'</a:custDash>':'<a:prstDash val="solid"/>')+'<a:round/></a:ln>';
     }
     const id=nextId(), extent=' cx="'+emu(item.w)+'" cy="'+emu(item.h)+'"/>';
-    const children=item.marks.map(mark=>{
+    const children=(canva?item.marks.flatMap(outline):item.marks).map(mark=>{
       const n=nextId();
       if (mark.kind==='text') return shape({...mark,faces:faces?.(mark)},n);
       const paint=mark.fill?fill(mark.fill.color,mark.fill.alpha):'<a:noFill/>';

@@ -1,6 +1,6 @@
 {
   "name": "ppt-slides-designer-tone",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Make a PowerPoint, Google Slides or Canva presentation from your sources. Start with an interactive HTML deck and choose an export.",
   "skills": "./skills/",
   "onboardingSkill": "./skills/set-up-tone-studio/SKILL.md",

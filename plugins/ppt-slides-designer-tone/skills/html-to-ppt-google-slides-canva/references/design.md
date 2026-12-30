@@ -90,7 +90,7 @@ python scripts/native_masters.py presentation.pptx approved-template.potx privat
 
 It adds the template’s master families and layout artwork to **Home → New Slide**. Existing slides retain their design. Use **Layout** on an individual duplicate to try a different master. Check fonts, overlapping layers, brand permissions and private content in PowerPoint. Native font files are excluded. Use installed, licensed fonts.
 
-Supported resources include master and layout XML, theme XML and PNG or JPEG artwork. This is a limited [Open XML transfer](https://learn.microsoft.com/en-us/office/open-xml/presentation/how-to-apply-a-theme-to-a-presentation). External relationships, active content, embedded files and unsupported resources such as linked media stop the transfer. If the file is unsuitable, keep the original intact and use the source layouts in a separate local copy in PowerPoint.
+The helper accepts master, layout and theme XML plus single-frame PNG, JPEG, BMP, TIFF, WebP and GIF artwork. It re-encodes still images to remove photo metadata. Check transparency, colour and sharpness after conversion. Hidden master text and artwork can remain. Review each layout privately. This is a limited [Open XML transfer](https://learn.microsoft.com/en-us/office/open-xml/presentation/how-to-apply-a-theme-to-a-presentation). External relationships, active content, embedded files and unsupported resources such as linked media stop the transfer. If the file is unsuitable, keep the original intact and use the source layouts in a separate local copy in PowerPoint.
 
 ## Present and review
 

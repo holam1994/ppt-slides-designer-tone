@@ -197,6 +197,23 @@
       return {label:pair[0],value:steps?pair[1]:Number(pair[1])};
     });
   }
+  // Only compare explicit full-chart ranges. A change over time, a subset or
+  // a relative percentage may have a different base and needs human review.
+  function statedSpread(x,copy,gap) {
+    const title=(x.title||'').normalize('NFKC').trim().toLowerCase();
+    if (!title || x.rows.length<2 || !copy || x.basis!=='Observed') return false;
+    const clean=copy.normalize('NFKC').toLowerCase();
+    const english=/^\s+(?:spans?|has a range of|has a spread of) (\d{1,6}(?:\.\d{1,2})?) (?:percentage points?|pp)$/u;
+    const chinese=/^\s*的?(?:極差|极差|最高與最低相差|最高与最低相差)(?:為|为)?\s*(\d{1,6}(?:\.\d{1,2})?)\s*[個个]?百分[點点]$/u;
+    for (const part of clean.split(/[!?。！？;；\n]|\.(?!\d)/u)) {
+      const sentence=part.trim();
+      if(!sentence.startsWith(title))continue;
+      const rest=sentence.slice(title.length);
+      const m=rest.match(english)||rest.match(chinese);
+      if(m && Math.round(Number(m[1])*100)!==Math.round(gap*100)) return true;
+    }
+    return false;
+  }
   function findings(x,copy='') {
     const summary=[], issues=[];
     if (x.kind==='steps') return {summary:[x.rows.length+' steps in the supplied order.'],issues};
@@ -218,6 +235,8 @@
     summary.push('Highest to lowest · '+gap+' '+(pct?'percentage points':x.unit)+'.');
     if (fraction && max>100) issues.push('Confirm whether a percentage over 100 is appropriate for this metric.');
     if (!/\d/.test(x.source)) issues.push('Include the reporting period in the source when relevant.');
+    if (fraction && statedSpread(x,copy,gap))
+      issues.push('Check the stated range. The highest value minus the lowest is '+gap+' percentage points. Verify that the text uses the same groups.');
     if (fraction) {
       const claims=Array.from(copy.matchAll(/(\d+(?:\.\d+)?)\s*[%％]/g),m=>Number(m[1]));
       if (claims.some(n=>!values.includes(n))) issues.push('A percentage in the slide text differs from the listed values. Check its calculation and base.');

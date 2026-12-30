@@ -158,6 +158,7 @@ Run `node scripts/evidence-agent.cjs` from this skill directory in a persistent 
 
 ```json
 {"action":"begin","approved":true,"slide":{"title":"Attendance","body":""},"evidence":"In April, 14 visitors registered."}
+{"action":"wiki","query":"attendance"}
 {"action":"search","query":"April registration count"}
 {"action":"select","sources":[1]}
 ```

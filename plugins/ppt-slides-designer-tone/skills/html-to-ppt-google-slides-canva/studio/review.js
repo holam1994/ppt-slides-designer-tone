@@ -72,6 +72,8 @@
   function create(currentPage, onChange) {
     let sections = new WeakMap();
     let active, result, job = 0;
+    const study=window.ToneStudy.create({node,passage,dialog,read,download,
+      current:()=>active?.page===currentPage()?active:null});
     function valid(session, token) {
       return active === session && active.page === currentPage() && dialog.open && token === job;
     }
@@ -97,6 +99,7 @@
       for (const id of ['claim','outcome','original-question','body','question','notes','citations']) $(id).replaceChildren();
     }
     function cancelRequest() {
+      study.discard();
       resetAssistant();
       job++;
       active.state.db.cancel(true);
@@ -443,6 +446,7 @@
       }
     };
     function unpin() {
+      study.reset();
       clearAnswer();
       resetFigures();
       window.ToneDeckAudit?.clear();
@@ -552,6 +556,7 @@
       }
     }
     function release() {
+      study.reset();
       clearAnswer();
       resetFigures();
       window.ToneDeckAudit?.clear();
@@ -599,6 +604,7 @@
     }
     function sourceList() {
       const {db} = active.state;
+      study.index(active);
       const sources = db.sources();
       $('source-heading').textContent = sources.length ? 'Your sources' : 'Add a source';
       $('conversation').hidden = $('another').hidden = $('tools').hidden = $('clear').hidden = !sources.length;
@@ -678,13 +684,24 @@
       status('Sample loaded. Confirm local use and choose Add material to see both figures.');
       $('consent').focus();
     };
+    $('linked-example').onclick = () => {
+      if ($('sample').hidden || !active || active.state.db.sources().length || draft) return;
+      $('text').value = 'The campaign code for Harbor Walks is C17.\n\nPaid member means a customer with a settled payment.\n\nIn June, C17 recorded 108 paid members in Hong Kong.\n\nIn June, C17 recorded 63 paid members in Singapore.';
+      $('label').value = 'Fictional campaign notes';
+      active.example = 'linked';
+      $('consent').checked=false;
+      updateDraft();
+      status('Confirm local use to see how a campaign name connects to the regional records.');
+      $('consent').focus();
+    };
     $('add').onclick = () => {
       if (!$('consent').checked || $('add').disabled || !active) return;
       try {
         const data = draft ? draft.data : $('text').value;
         if (!draft && data.length > 60000) throw new Error('Paste up to 60,000 characters per source.');
         active.state.db.add($('label').value.trim(),data);
-        if (active.example) $('query').value = 'How many visitors attended the fair in June?';
+        if (active.example) $('query').value = active.example==='linked'?
+          'How many paid members did Harbor Walks record in Hong Kong in June?':'How many visitors attended the fair in June?';
         active.example = false;
         active.state.next++;
         refresh('Source added.');
@@ -730,6 +747,13 @@
       status('Add a source for the same question. Studio will search again.');
     };
     $('return').onclick = () => $('query').focus();
+    $('compare-direct').onclick=()=>{
+      if (!active || $('discover').hidden) return;
+      $('tools').open=true;
+      $('discover').open=true;
+      $('discover-title').focus();
+      $('discover-title').scrollIntoView({block:'nearest'});
+    };
     function mountDeck() {
       window.ToneDeckAudit?.clear();
       if (active) window.ToneDeckAudit?.mount($('deck'),active.page,$('query').value.trim());
@@ -780,6 +804,37 @@
         item.prepend(node('small','['+(i+1)+'] '));
         return item;
       }));
+      const related=kind==='missing'&&!rows.length&&study.linked(query);
+      if(related){
+        const zh=local?.lang?.startsWith('zh');
+        $('steps').textContent=zh?'依代碼比對原文':'Source comparison · Read only';
+        $('answer-title').textContent=(zh?'共同代碼為 ':'These records share the code ')+related.code;
+        $('answer-text').textContent=zh?'請確認代碼、地區及日期是否相符。':
+          'Check that the name, market and period refer to the same activity before using the figure.';
+        $('answer-title').setAttribute('aria-describedby','review-answer-text');
+        $('originals').replaceChildren(...related.rows.map(passage));
+        const ask=node('button',(zh?'以代碼查詢 ':'Check using ')+related.code,'border');
+        ask.onclick=()=>{
+          if(!currentAnswer()||active.state.pending||pins().length)return;
+          $('query').value=related.query;
+          $('query').dispatchEvent(new Event('input',{bubbles:true}));
+          $('query').focus();
+          status('Check the revised question, then choose Ask.');
+        };
+        if(related.query.length<=500)$('originals').append(ask);
+      }
+      // Compare a possible code link without replacing a warning, hiding
+      // competing reports, or mixing reading hints with numbered citations.
+      const suggested=!related&&kind!=='answer'&&db.readingPair(query);
+      if(suggested){
+        const zh=local?.lang?.startsWith('zh');
+        const label=zh?'共同代碼 '+suggested.code+' · 請核對名稱、地區和日期。':
+          'Shared code '+suggested.code+' · Check the name, place and date in both records.';
+        const group=node('div','');
+        group.append(node('strong',label),...suggested.rows.map(passage));
+        if(sources.length)group.append(node('strong',zh?'原始查詢結果':'Original search results'));
+        $('originals').prepend(group);
+      }
       const texts = sources.map(row=>row.text);
       const index = kind==='answer' && sources.length===1 ?
         active.matches.findIndex(row=>row.id===sources[0].id && row.text===sources[0].text) : -1;
@@ -841,7 +896,9 @@
       active.semantic = semantic;
       semanticControls();
       showGap(!active.matches.length);
-      const tip=active.state.db.clarification($('query').value.trim());
+      const question=$('query').value.trim();
+      const guidance=study.show(active,question,!active.matches.length);
+      const tip=guidance||active.state.db.clarification(question);
       $('clarify-text').textContent=tip;
       $('clarification').hidden=!tip;
       $('results').replaceChildren(...active.matches.map(row => {
@@ -875,7 +932,8 @@
         if (!key) { status('Enter a question to find passages.'); $('query').focus(); return []; }
         const rows = active.state.db.search(key);
         const count = renderMatches(rows);
-        status(prefix+$('answer-title').textContent+'. '+(count?'Check the originals before using a quote.':'Try another question or add a source.'));
+        status(prefix+$('answer-title').textContent+'. '+(count?'Check the originals before using a quote.':
+          $('compare-direct').hidden?'Try another question or add a source.':'Compare the original passages or clarify your question.'));
         focusReview('answer-title');
         return rows;
       } catch (e) { status(e.message); return []; }
@@ -949,7 +1007,8 @@
         session.waiting = null;
         const count = renderMatches(rows,[],true);
         focusReview('answer-title');
-        status(count ? 'E5 suggestions loaded. Verify the scope, metric and period. Delete both private files.' : 'No supporting passage found with E5. Add missing evidence. Delete both private files.');
+        status(count ? 'E5 suggestions loaded. Verify the scope, metric and period. Delete both private files.' :
+          'No supporting passage found with E5. '+($('compare-direct').hidden?'Add evidence.':'Compare passages or clarify your question.')+' Delete both private files.');
       } catch (e) {
         if (!valid(session,token)) return;
         unpin();
