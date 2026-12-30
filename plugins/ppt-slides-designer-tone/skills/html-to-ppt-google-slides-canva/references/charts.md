@@ -4,9 +4,9 @@ Start with the people in the room. Ask what they need to decide. Inspect the dat
 
 ## Try a chart in the HTML
 
-1. Open a content slide with one foreground picture. Choose **Chart or steps** or **Edit visual**, then **Browse 35 more charts**. Use the search box or filter by purpose. The gallery uses fictional examples.
+1. Open a content slide with one or two foreground pictures. For a comparison, select the picture to replace. Choose **Chart or steps** or **Edit visual**, then **Browse 35 more charts**. Use the search box or filter by purpose. The gallery uses fictional examples.
 2. Choose a chart. The editor keeps your own figures. Check the new column names and order. For example, two values can mean before and after, low and high or actual and target.
-3. Enter a short measure, unit, basis and public source with a period. Paste rows without headers, using tabs or `|`. Use distinct labels up to 18 characters, plain numbers up to 999999 in magnitude and at most two decimal places. Omit separators and currency symbols from numbers. Define lettered series, axes and intervals in the slide text.
+3. Enter a short measure, unit, basis and public source with a period. Paste rows without headers, using tabs or `|`. Use distinct labels up to 18 characters (paths up to 60 total with at most 18 per name), plain numbers up to 999999 in magnitude and at most two decimal places. Omit separators and currency symbols from numbers. Define lettered series, axes and intervals in the slide text.
 4. Choose the focus or write your own headline. Confirm a part-to-whole comparison uses all parts exactly once. Percentage shares must total 100. A funnel follows the same cohort. Check every denominator and use a table if the groups overlap.
 5. Check the preview and apply. Reopen **Edit visual** to change the data or restore the original picture. A chart change replaces the slide headline when applied. Review the body and any section animation as well.
 
@@ -47,9 +47,9 @@ Start with the people in the room. Ask what they need to decide. Inspect the dat
 | Candlestick `candlestick` | 2–12 | Period, Open, High, Low, Close | Show the open, high, low and close in each equal period. A dot marks one close. |
 | Fan chart `fan` | 2–12 | Period, Low, Central, High | Show a central path and an interval over time. Explain the interval in the slide text. |
 | Gantt `gantt` | 1–8 | Task, Start, End | Schedule work on one numeric timeline. Use matching units and end each interval after it starts. |
-| Line `line` | 2–12 | Period, Value | Trace one measure in time order. Use equal intervals. |
-| Panel chart `panel` | 2–10 | Period, A, B, C | Compare three trends side by side on the same scale. Define A, B and C in the slide text. |
-| Step chart `step` | 2–12 | Period, Value | Show a level held until the next change. Use equally spaced periods. |
+| Line `line` | 2–60 | Period, 1–4 values | Compare equally spaced trends. Define A–D in the slide text. |
+| Panel chart `panel` | 2–60 | Period, 2–4 values | Compare trends on one common scale. |
+| Step chart `step` | 2–60 | Period, 1–4 values | Show levels held until each change at equal intervals. |
 
 ### Composition
 
@@ -58,8 +58,8 @@ Start with the people in the room. Ask what they need to decide. Inspect the dat
 | Doughnut `doughnut` | 2–6 | Part, Amount | Show a few mutually exclusive parts of one known whole. Use counts or amounts. |
 | Marimekko (Mekko) `mekko` | 2–5 | Group, A, B | Compare market size by width and mix by height. Name A and B on the slide. Enter amounts, not rates. |
 | Pie `pie` | 2–6 | Part, Amount | Show a few mutually exclusive parts of one known whole. Use counts or amounts. |
-| Stacked column `stacked` | 2–8 | Period, A, B, C | Compare totals and three non-overlapping parts. Define A, B and C in the slide text. |
-| Sunburst `sunburst` | 2–7 | Parent > Child, Amount | Break down a whole into two levels. Enter only leaf values. Parents are calculated. |
+| Stacked column `stacked` | 2–60 | Period, 2–4 values | Use non-overlapping parts of each total. |
+| Sunburst `sunburst` | 2–16 | Parent > Child, Amount | Two to four levels. Enter leaf amounts only. |
 | Treemap `treemap` | 2–6 | Part, Amount | Compare parts of a whole by rectangle area. Use non-overlapping groups. |
 | Waffle `waffle` | 1 | Part, Percent | Show one percentage of a known whole. Each square represents one percentage point. |
 
@@ -75,8 +75,8 @@ Start with the people in the room. Ask what they need to decide. Inspect the dat
 
 | Chart and plan key | Rows | Columns in order | When to use it |
 |---|---|---|---|
-| Bubble chart `bubble` | 2–20 | Label, X, Y, Size | Relate X and Y with area proportional to a positive size. Explain X, Y and size in the slide text. |
-| Scatter plot `scatter` | 2–20 | Label, X, Y | Show the relationship between X and Y. Name each axis and its unit in the slide text. |
+| Bubble chart `bubble` | 2–120 | Label, X, Y, Size | Relate X and Y with area proportional to a positive size. Explain X, Y and size in the slide text. |
+| Scatter plot `scatter` | 2–120 | Label, X, Y | Show the relationship between X and Y. Name each axis and its unit in the slide text. |
 | Surface `surface` | 2–6 | Row, A, B, C, D | Explore a regular grid. Use equally spaced rows and four equally spaced A–D columns. Height represents the measured value. |
 
 ### Flow
@@ -84,13 +84,13 @@ Start with the people in the room. Ask what they need to decide. Inspect the dat
 | Chart and plan key | Rows | Columns in order | When to use it |
 |---|---|---|---|
 | Funnel `funnel` | 2–6 | Stage, Count | Track one cohort through ordered stages with decreasing counts. Width shows the stage count. |
-| Sankey `sankey` | 2–7 | From > To, Amount | Trace amounts from origins to destinations. Use one row per path across two stages. |
+| Sankey `sankey` | 2–16 | From > To, Amount | One complete path per row, the same two to four stages in each. |
 
 ### Geography
 
 | Chart and plan key | Rows | Columns in order | When to use it |
 |---|---|---|---|
-| Map `map` | 1–6 | Place, Latitude, Longitude, Amount | Locate places by latitude and longitude. Area represents amount. Coastlines are approximate. Check nearby markers. |
+| Map `map` | 1–24 | Place, Latitude, Longitude, Amount | Locate public places. The view follows the points. Circle area represents amount. |
 
 ## Make an HTML deck from a plan
 
@@ -115,4 +115,12 @@ Use `Observed`, `Plan`, `Target` or `Estimate` for the primary series. Use `%` f
 
 ## Editing and sharing
 
-The private HTML and saved project JSON contain chart data and original images. Keep them local. For maps, even a marker alone can identify a place. Use public or aggregated data. In the standard PowerPoint download the plot is a high-resolution picture with separate text for the headline, measure, source and unit. A recipient cannot edit those plot values in PowerPoint, Google Slides or Canva. Edit in Studio and export again. Use basic bars or tables for editable PowerPoint shapes. Safe Share flattens slides. Check that the visible figures, audience takeaway and sources are appropriate for the recipients.
+Keep author HTML and JSON private. PowerPoint exports the 35 gallery plots as groups of editable shapes and labels. Changing a label in PowerPoint will leave the geometry unchanged. To recalculate, edit the data in Studio and export again. Google Slides and Canva downloads use pictures for these plots to preserve the rendering. Basic bars and tables retain individual elements. Safe Share flattens complete slides.
+
+Use one width for every row, with series in the same order. A line may have one numeric value or an array of two to four values. Stacked columns and panels take two to four. Name A–D in the accompanying text. For example, `Web > Trial > Sale | 12` and `Web > Trial > Exit | 8` account for twenty distinct paths through the trial stage. A parent total entered beside its children would double-count the flow.
+
+## Map data
+
+Use public or aggregated locations. A marker can identify a place even when the coordinates are absent from the labels. Verify overlapping points against the numbered key. The interactive preview automatically fits a regional extent for nearby points, including across the date line. This small-scale reference map omits many small islands. Boundaries are approximate and can differ from local conventions.
+
+Offline outlines are derived from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain [country polygons](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/) at 1:110m and [state and province lines](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_1_states_provinces_lines.geojson) at 1:50m. Regional views add the available lines for Australia, Brazil, Canada, China, India, Indonesia, Russia, South Africa and the United States. Coordinates are rounded to hundredths of a degree and regional lines are simplified. Use official sources for boundary decisions.

@@ -23,6 +23,9 @@
 #plan-outline li {margin-bottom:7px}
 #plan-outline small,#theme-details span,#data-feedback span {display:block;margin:5px 0;overflow-wrap:anywhere}
 #theme-details {overflow-wrap:anywhere}
+#theme-details details {font-size:14px;max-height:260px;overflow:auto;padding:5px 0}
+#theme-details summary {cursor:pointer;font-weight:600;color:var(--accent)}
+:is(#canva-fonts,#slides-fonts) {display:block;width:100%;min-height:44px;padding:8px;margin:6px 0;font:inherit;color:var(--ink);background:white;border:1px solid #94a59e}
 #theme-details i {display:inline-block;width:42px;height:20px;vertical-align:middle;margin-right:10px;border:1px solid #bbb}
 #design-dialog .verify {color:#84461a;font-weight:600}
 #design-dialog #chart-brief {border-bottom:1px solid var(--line);margin-bottom:12px}
@@ -34,7 +37,8 @@
 #design-dialog #chart-check {font-size:13px;margin:8px 0}
 #design-dialog #chart-editor>div {min-width:0}
 #design-dialog #whole-field {margin:8px 0;font-weight:400;line-height:1.35}
-#design-dialog #data-rows {height:102px}
+#design-dialog #data-rows {height:126px;resize:vertical;tab-size:8;font-family:ui-monospace,monospace;overflow:auto}
+#design-dialog #data-page-field {margin:10px 0}
 #design-dialog #chart-target {margin:6px 0 12px}
 #design-dialog #data-story {text-overflow:ellipsis}
 #design-dialog #data-apply {margin-top:4px}

@@ -76,7 +76,8 @@ def verify(page, entry):
         xml = z.read('ppt/slides/slide2.xml')
         assert b'Dumbbell' in xml and b'North \xc2\xb7 8' not in xml
         assert b'Private example audience' not in z.read('ppt/slides/slide2.xml')
-        assert any(n.startswith('ppt/media/') and n.endswith('.png') for n in z.namelist())
+        assert b'<p:grpSp>' in xml and b'<a:t>North</a:t>' in xml
+        assert not any(n.startswith('ppt/media/') and n.endswith('.png') for n in z.namelist())
     page.click('#google-slides')
     page.click('#slides-native summary')
     single = download('#slides-one')

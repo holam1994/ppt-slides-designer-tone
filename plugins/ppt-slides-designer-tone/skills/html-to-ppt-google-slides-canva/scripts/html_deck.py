@@ -17,7 +17,11 @@ LIMIT = 80 * 1024 * 1024
 FIELDS = {
     "deck": "brand title sections order strategy orders",
     "strategy": "audience goal who",
-    "brand": "name tone typography imagery colors sources logos examples headline heading paragraph",
+    "brand": "name tone typography imagery colors sources logos examples headline heading paragraph template",
+    "template": "extraColors fonts layouts han",
+    "extraColors": "dk2 lt2 accent2 accent3 accent4 accent5 accent6 hlink folHlink",
+    "fonts": "script heading paragraph",
+    "layouts": "type x y w h",
     "sources": "title url note",
     "logos": "label use src",
     "examples": "src credit source",
@@ -27,7 +31,7 @@ FIELDS = {
     "slots": "selected upload options",
     "background": "selected upload options useOpenerUpload",
     "options": "src credit source",
-    "exhibit": "kind title source basis unit rows focus whole annotation",
+    "exhibit": "kind title source basis unit rows focus whole annotation slot",
     "rows": "label value",
 }
 
@@ -74,12 +78,16 @@ def _project(data):
 
 BOOT = """(async () => {
     try {
+      const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+      const digest = csp.match(/script-src '(sha256-[A-Za-z0-9+/]{43}=)'/)[1];
+      privateEditor = {head:__TONE_EDITOR_HEAD__.replace('__TONE_DIGEST__',digest),
+        code:document.currentScript.textContent};
       const block = document.getElementById('tone-project');
       const raw = JSON.parse(block.textContent);
       block.remove();
       const deck = await model.validate(raw);
       if (!deck.sections.length) throw new Error();
-      open(deck);
+      open(deck,Number(document.documentElement.dataset.start));
       document.getElementById('tone-opening').remove();
       document.body.removeAttribute('inert');
     } catch {
@@ -137,8 +145,7 @@ def build_bytes(data: bytes, output: Path):
             or re.search(r"</style\b|@import\b|url\s*\(", css, re.I)
             or re.search(r"<script\b|\s(?:src|href)=", template, re.I)):
         raise ValueError("Unexpected Studio dependency")
-    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode("ascii")
-    template = _replace(template, "script-src 'self'", f"script-src 'sha256-{digest}'")
+    template = _replace(template, "script-src 'self'", "script-src '__TONE_DIGEST__'")
     template = _replace(template, "style-src 'self' 'unsafe-inline'", "style-src 'unsafe-inline'")
     template = _replace(template, "frame-src 'self'", "frame-src 'none'")
     template = _replace(template, '<html lang="en">', '<html lang="en" data-tone-deck>')
@@ -164,6 +171,12 @@ def build_bytes(data: bytes, output: Path):
         raise ValueError("Check the license")
     template = _replace(template, "</head>", f"<!--\n{license_text}\n-->\n<style>{css}</style>\n</head>")
     before, after = template.split("</body>")
+    # The reusable shell has no project content and no runtime state. Escape
+    # HTML delimiters in this constant before signing the complete script.
+    head = json.dumps(before, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    script = _replace(script, "__TONE_EDITOR_HEAD__", head)
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode("ascii")
+    before = _replace(before, "__TONE_DIGEST__", f"sha256-{digest}")
     with output.open("xb") as stream:
         for piece in (before, '<script type="application/json" id="tone-project">', payload,
                       "</script>\n<script>", script, "</script>\n</body>", after):

@@ -75,12 +75,24 @@
     const n=rows.length, active=focus(rows,o);
     const bar=kind==='column'||kind==='stacked'||kind==='candlestick';
     const stacked=kind==='stacked', candle=kind==='candlestick', fan=kind==='fan', burn=kind==='burndown';
-    const values=rows.map(r=>stacked?signed(r[1]+r[2]+r[3]):candle?r[4]:fan?r[2]:r[1]);
+    const values=rows.map(r=>stacked?signed(r.slice(1).reduce((a,b)=>a+b,0)):candle?r[4]:fan?r[2]:r[1]);
     const y=grid(g,o,stacked?values:rows.flatMap(r=>r.slice(1)),kind==='column'||stacked||burn,56,316);
     const space=bar?530/n:476/(n-1), x=i=>bar?84+space*(i+.5):111+space*i;
     categories(rows,o,x,space);
-    if(stacked) {
-      key(g,o,84,'A',o.ink); key(g,o,149,'B',o.muted); key(g,o,212,'C',o.rule);
+    const inks=[o.ink,o.muted,o.rule,'#91A6AD'].slice(0,rows[0].length-1);
+    if(stacked) inks.forEach((ink,i)=>key(g,o,84+i*54,'ABCD'[i],ink));
+    if((kind==='line'||kind==='step')&&inks.length>1) {
+      const dashes=[[],[9,5],[3,4],[13,4,3,4]];
+      const colors=[o.ink,o.muted,'#52686C','#83989D'];
+      inks.forEach((_,k)=>{
+        const pts=rows.map((r,i)=>[x(i),y(r[k+1])]);
+        const xx=78+k*140;
+        path(g,[[xx,17],[xx+30,17]],colors[k],3,false,dashes[k]);
+        o.text('ABCD'[k]+(active<0?'':'  '+o.fmt(rows[active][k+1])),xx+36,17,16,o.ink,'left',true,97);
+        path(g,kind==='step'?pts.flatMap((p,i)=>i?[[p[0],pts[i-1][1]],p]:[p]):pts,colors[k],3,false,dashes[k]);
+        if(active>=0)dot(g,...pts[active],5,o.accent);
+      });
+      return;
     }
     if(candle) {
       key(g,o,84,'Close ≥ open',o.ink); key(g,o,238,'Close < open',o.muted);
@@ -108,7 +120,7 @@
           if(strong) dot(g,cx,y(close),6,o.accent);
         } else if(stacked) {
           let from=0;
-          for(const [k,color] of [o.ink,o.muted,o.rule].entries()) {
+          for(const [k,color] of inks.entries()) {
             const to=from+r[k+1];
             g.fillStyle=color; g.fillRect(cx-w/2,y(to),w,y(from)-y(to)); from=to;
           }
@@ -132,15 +144,16 @@
   }
   const lineSample=[['Jan',46],['Feb',51],['Mar',48],['Apr',63],['May',68],['Jun',79]];
   function timed(id,label,why,columns,sample,unit,validate=finite,min=2,max=12,family='Time') {
-    register({id,label,why,columns,sample,unit,min,max,family,validate,
+    const flex=['line','step'].includes(id)?1:id==='stacked'?2:undefined;
+    register({id,label,why,columns,sample,unit,min,max:flex?60:max,family,validate,flex,
       draw(g,rows,o){sequence(id,g,rows,o);}});
   }
-  timed('line','Line','Trace one measure in time order. Use equal intervals.',['Period','Value'],lineSample,'orders');
+  timed('line','Line','Trace one to four series at equal intervals. Name A–D in the slide text.',['Period','Value'],lineSample,'orders');
   timed('column','Column','Compare a short list of values from a zero baseline.',['Label','Value'],
     [['Market',38],['Station',57],['Harbour',45],['Museum',79]],'visits',finite,2,8,'Compare');
-  timed('stacked','Stacked column','Compare totals and three non-overlapping parts. Define A, B and C in the slide text.',
+  timed('stacked','Stacked column','Compare totals and two to four non-overlapping parts. Name A–D in the slide text.',
     ['Period','A','B','C'],[['Jan',32,14,10],['Feb',27,21,12],['Mar',30,18,5],['Apr',35,23,13],['May',44,26,19]],'orders',nonnegative,2,8,'Composition');
-  timed('step','Step chart','Show a level held until the next change. Use equally spaced periods.',
+  timed('step','Step chart','Show one to four levels held until they change. Name A–D and use equal time intervals.',
     ['Period','Value'],[['Jan',12],['Feb',12],['Mar',15],['Apr',15],['May',18],['Jun',18]],'USD');
   timed('candlestick','Candlestick','Show the open, high, low and close in each equal period. A dot marks one close.',
     ['Period','Open','High','Low','Close'],[['Mon',40,53,38,49],['Tue',49,55,43,45],['Wed',45,51,41,48],['Thu',48,57,45,55],['Fri',55,62,48,52]],'USD',rows=>{
@@ -155,16 +168,17 @@
       fail(rows.every(([,a,b,c])=>a<=b&&b<=c),'Keep the central value between the lower and upper bounds.');
     });
 
-  register({id:'panel',label:'Panel chart',family:'Time',min:2,max:10,unit:'visits',
-    why:'Compare three trends side by side on the same scale. Define A, B and C in the slide text.',
+  register({id:'panel',label:'Panel chart',family:'Time',min:2,max:60,flex:2,unit:'visits',
+    why:'Compare two to four trends on the same scale. Name A–D in the slide text.',
     columns:['Period','A','B','C'],
     sample:[['Jan',21,28,33],['Feb',24,32,27],['Mar',22,37,25],['Apr',33,32,31],['May',42,30,23]],
     validate:finite,
     draw(g,rows,o) {
       const range=axis(rows.flatMap(r=>r.slice(1))), idx=focus(rows,o);
       const base=76, span=539/(rows.length-1), x=i=>base+i*span;
-      for(let k=1;k<=3;k++) {
-        const y=v=>k*108-7-80*range.scale(v);
+      const count=rows[0].length-1,step=324/count;
+      for(let k=1;k<=count;k++) {
+        const y=v=>k*step-7-(step-26)*range.scale(v);
         const pts=rows.map((r,i)=>[x(i),y(r[k])]);
         for(const v of [range.ticks[0],range.ticks.at(-1)]) {
           const py=y(v);
@@ -172,11 +186,12 @@
           o.text(tick(v,o),base-8,py,14,o.ink,'right',false,61);
         }
         path(g,pts,o.ink,3);
+        const middle=k*step-step/2+6;
+        o.text('ABCD'[k-1],5,middle,21,o.ink,'left',true);
         if(idx<0) continue;
-        dot(g,...pts[idx],7,o.accent);
-        o.text(['A','B','C'][k-1],5,k*108-47,24,o.ink,'left',true);
+        dot(g,...pts[idx],6,o.accent);
         const [px,py]=pts[idx], justify=px>484?'right':'left', dx=justify==='right'?-10:10;
-        const ty=py+(py>k*108-47?-17:17), label=o.fmt(rows[idx][k]);
+        const ty=py+(py>middle?-17:17), label=o.fmt(rows[idx][k]);
         g.save();
         g.font='bold 17px Arial';
         const bw=Math.min(115,g.measureText(label).width)+8;
@@ -263,7 +278,7 @@
 
   function points(id,label,why) {
     const bubble=id==='bubble';
-    register({id,label,why,family:'Relationship',min:2,max:20,unit:'score',
+    register({id,label,why,family:'Relationship',min:2,max:120,unit:'score',
       columns:bubble?['Label','X','Y','Size']:['Label','X','Y'],
       sample:[['North',12,36,9],['South',25,50,26],['West',44,39,20],['East',51,73,41],['Central',68,64,18]]
         .map(row=>row.slice(0,bubble?4:3)),
@@ -278,7 +293,7 @@
         const x=numericAxis(g,xs,o,left,right,333);
         const largest=bubble?Math.max(...rows.map(r=>r[3])):1;
         const sel=focus(rows,o);
-        const marks=rows.map(([name,a,b,c],i)=>({name,i,c,px:x(a),py:y(b),r:bubble?29*Math.sqrt(c/largest):6}));
+        const marks=rows.map(([name,a,b,c],i)=>({name,i,c,px:x(a),py:y(b),r:bubble?(rows.length>35?15:29)*Math.sqrt(c/largest):rows.length>35?3.5:6}));
         o.text('Y',left-9,25,17,o.ink,'right',true);
         o.text('X',617,353,17,o.ink,'center',true);
         if(sel>=0) {

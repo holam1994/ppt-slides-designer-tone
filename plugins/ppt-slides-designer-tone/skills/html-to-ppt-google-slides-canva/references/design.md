@@ -70,9 +70,27 @@ Use `bars` or `table` with values from 0 to 999999 at up to two decimal places. 
 
 ## Apply a PowerPoint theme
 
-Choose **Design → PowerPoint theme**. Use an authorised PPTX or POTX up to 32 MiB with a single shared master theme. The reader limits expanded data to 64 MiB. It reads selected master relationships and theme XML for dark ink, light paper, the first accent and the Latin heading and body font names. Direct RGB and stored system colours are supported. If there are multiple themes, prepare a copy with one theme. Check the preview and any warnings. Apply only if the pairing suits the content. Undo is available for the last theme change within the current project session.
+Choose **Design → PowerPoint theme** and open an authorised PPTX or POTX on this device. The file limit is 32 MiB, with up to 64 MiB of expanded data, 32 slide masters and 128 layouts in total. If the file has several masters, choose one for the deck. Check the preview and expand the summary to inspect the colours, font names and placeholder diagrams. When both Chinese font variants are present, choose Traditional or Simplified. You can undo the last theme change until you reopen the project.
 
-Studio keeps the template file, master geometry, text, pictures, links, embedded fonts and macros out of the generated project. The imported names and colour values become part of the project and editable deck. Missing fonts can change line wrapping. Inspect the final file in the intended application.
+The preview uses dark ink, light paper, the first accent and the heading and body fonts. The editable PowerPoint theme retains up to 12 direct RGB or stored system colours and the supported script font names. Typeface files stay out of the deck. Missing fonts can change line breaks.
+
+Leave **Include reusable layouts** checked to add the selected master’s supported layouts to PowerPoint’s **New Slide** menu. Studio scales visible, unrotated placeholder positions to widescreen. Existing slides keep their Studio composition. The generated layouts omit source text, logos, pictures, effects and links. Grouped shapes and custom artwork require manual work in PowerPoint. Clear the checkbox to keep just colours and fonts. Safe Share includes only composed slide pictures and a generic blank layout.
+
+In the **Canva** and **Google Slides** dialogs, **Fonts in this copy** defaults to the project fonts. Optional alternatives use Montserrat and Open Sans for Canva, Roboto and Arial for Slides, and Noto families for supported scripts. This changes only the download. Studio cannot check an external app’s font library. Review the converted file for substitutions, mixed scripts and line wrapping.
+
+## Retain full native master artwork in a private PowerPoint copy
+
+The normal HTML workflow transfers approved style fields and supported placeholder geometry. For master artwork, grouped shapes, layout-specific effects and additional masters, use the optional local helper below with a trusted, reviewed PPTX or POTX. The file must have exactly the same slide dimensions as the new PowerPoint export. Keep all three files in a private folder outside sync. Ask the owner before doing this. Native layouts may include private names, hidden shapes, text, imagery, off-slide content and image metadata. Never offer this version as Safe Share or as a cloud handoff.
+
+Run the [native master helper](../scripts/native_masters.py) with Python 3.11+, Pillow and lxml, also used by the presentation test environment. Choose a new output filename.
+
+```text
+python scripts/native_masters.py presentation.pptx approved-template.potx private-copy.pptx --reviewed-private-copy
+```
+
+It adds the template’s master families and layout artwork to **Home → New Slide**. Existing slides retain their design. Use **Layout** on an individual duplicate to try a different master. Check fonts, overlapping layers, brand permissions and private content in PowerPoint. Native font files are excluded. Use installed, licensed fonts.
+
+Supported resources include master and layout XML, theme XML and PNG or JPEG artwork. This is a limited [Open XML transfer](https://learn.microsoft.com/en-us/office/open-xml/presentation/how-to-apply-a-theme-to-a-presentation). External relationships, active content, embedded files and unsupported resources such as linked media stop the transfer. If the file is unsuitable, keep the original intact and use the source layouts in a separate local copy in PowerPoint.
 
 ## Present and review
 

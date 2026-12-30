@@ -96,7 +96,7 @@
       (s.label+' '+s.id+' '+s.why+' '+s.columns.join(' ')).toLowerCase().includes(query));
     $('chart-summary').textContent=filtered.length?
       filtered.length+' examples with fictional data. '+(!eligibleSlide()?
-        'Open a single-picture content slide to apply a chart.':'Choose a format. Your figures stay in the editor.'):
+        'Choose a slide after the section opener to apply a chart.':'Choose a format. Your figures stay in the editor.'):
       'No matches. Clear the search or try another purpose.';
     for(const spec of filtered) {
       const card=node('button','',host);
@@ -127,7 +127,7 @@
   }
   function eligibleSlide(){
     const {section,slide}=context.page;
-    return slide!==section.slides[0]&&slide.slots.length===1;
+    return slide!==section.slides[0];
   }
   browse.onclick=()=>toggleGallery(catalog.hidden);
   $('chart-family').onchange=$('chart-search').oninput=gallery;
@@ -138,11 +138,13 @@
     const steps=$('data-kind').value==='steps';
     $('data-unit-field').hidden=steps;
     $('message-fields').hidden=steps;
-    $('row-caption').textContent=steps?'2–4 steps · label and instruction':'2–5 rows · label and number';
+    $('row-caption').textContent=steps?'2–4 steps · label and instruction':'2–'+engine.rowLimit+' rows · label and number';
     $('data-rows').placeholder=steps?'Choose | Select a walk\nBook | Confirm a time':'Inlet | 108\nCliffs | 54\nEstuary | 38';
     const spec=charts.get(menu.value);
     $('chart-guide').hidden=!spec;
-    $('paste-hint').textContent=spec?'Paste tab-separated columns or use |. Omit the header.':'Paste two columns or separate them with |.';
+    $('paste-hint').textContent='Paste tab-separated columns or use |. Omit the header.'+
+      (spec?.flex?' Use '+spec.flex+'–4 value columns in each row.':
+        spec||steps?'':' Longer lists spread over several slides.');
     $('data-title').placeholder=steps?'How to join a walk':'Bookings by route';
     $('data-unit').placeholder=spec?.unit||'people';
     if(spec) {
@@ -152,7 +154,7 @@
       $('row-caption').textContent=(spec.min===spec.max?spec.min:spec.min+'–'+spec.max)+' row'+(spec.max===1?'':'s')+' · '+spec.columns.join(' | ');
       $('data-rows').placeholder=charts.format(spec.sample);
       $('data-rows').setAttribute('aria-describedby','chart-tip chart-example paste-hint');
-    } else $('data-rows').removeAttribute('aria-describedby');
+    } else $('data-rows').setAttribute('aria-describedby','paste-hint');
   }
   function setChoices(saved) {
     // Bind to the labels and values used to author this draft. Any change
@@ -175,11 +177,40 @@
     $('data-claim').value=savedHeadline;
     $('headline-field').hidden=!selected;
   }
+  async function previewPages(x,headline,job) {
+    const {page:{slide,section,folio,part},project}=context;
+    const frames=engine.paginate({...slide,title:headline,exhibit:x});
+    const picker=$('data-page'),canvas=$('data-preview');
+    let offset=0;
+    const page=Math.min(Number(picker.value||0),frames.length-1);
+    const buffer=document.createElement('canvas');
+    await render(buffer,project,section,{...frames[page],folio:folio-part+page});
+    if(job!==chartJob) return;
+    canvas.getContext('2d').drawImage(buffer,0,0);
+    canvas.hidden=false;
+    const shown=frames[page].exhibit;
+    canvas.setAttribute('aria-label',headline+' · '+(shown.pages?'Page '+shown.page+' of '+shown.pages+' · ':'')+
+      (charts.get(x.kind)?charts.describe(shown):shown.rows.map(r=>r.label+' '+r.value).join(', ')));
+    if (frames.length===1) picker.replaceChildren(new Option('','0'));
+    else {
+      picker.replaceChildren(...frames.map(({exhibit},i)=>{
+        const start=offset+1;
+        offset+=exhibit.rows.length;
+        return new Option('Page '+(i+1)+' of '+frames.length+' · rows '+start+'–'+offset,String(i));
+      }));
+      picker.value=String(page);
+      $('data-page-field').hidden=false;
+      node('span',x.rows.length+' rows on '+frames.length+' slides. Edits here update all pages.', $('data-feedback'));
+      $('data-apply').textContent='Use all '+frames.length+' pages';
+    }
+  }
   function preview(rebuild=false,saved=null) {
     const job=++chartJob;
     clearTimeout(timer);
     visual=null;
     $('data-apply').disabled=true;
+    $('data-apply').textContent='Use on this slide';
+    $('data-page-field').hidden=document.activeElement!==$('data-page');
     const feedback=$('data-feedback'), canvas=$('data-preview');
     canvas.hidden=true;
     feedback.replaceChildren();
@@ -209,27 +240,26 @@
     }
     timer=setTimeout(async()=>{
       if(job!==chartJob || !context) return;
-      const {page:{section,slide},project}=context;
+      const {page:{slide}}=context;
       try {
-        const rows=spec?charts.parse($('data-rows').value,spec):engine.parseRows($('data-rows').value,!numeric);
+        const input=$('data-rows').value;
+        if(input.length>20000) throw Error('Paste up to 20,000 characters. Split longer lists into separate visuals.');
+        const rows=spec?charts.parse(input,spec):engine.parseRows(input,!numeric);
         const x=engine.exhibit({kind,title:$('data-title').value,unit:$('data-unit').value,
-          basis:$('data-basis').value,source:$('data-source').value,rows});
+          basis:$('data-basis').value,source:$('data-source').value,rows,
+          ...(slide.slots.length===2?{slot:Number($('data-slot').value)}:{})},slide.slots.length);
         let headline=slide.title;
         if(numeric) {
           const whole=$('data-whole').checked;
           if(whole && rows.every(row=>row.value===0)) throw Error('A zero total has no defined share. Clear the total option.');
-          if(rebuild) {
+          if(rebuild || !candidates.length) {
             candidates=engine.messages(x,whole,$('story-purpose').value);
             setChoices(saved);
           }
           if(!selected) {
             const top=engine.findings(x);
-            if (spec) {
-              const draft={...slide,exhibit:x};
-              await render(canvas,project,{...section,slides:section.slides.map(s=>s===slide?draft:s)},draft);
-              if(job!==chartJob) return;
-              canvas.hidden=false;
-            }
+            await previewPages(x,headline,job);
+            if(job!==chartJob) return;
             for(const line of top.summary) node('span',line,feedback);
             node('p',spec?'Check the chart, then choose a focus and write the takeaway above.':'Choose the takeaway that answers your audience’s question. A high value is not always a good result.',feedback);
             return;
@@ -240,12 +270,11 @@
           if(selected.annotation) x.annotation=selected.annotation;
           if(whole) x.whole=true;
         }
-        const proposed={...slide,title:headline,exhibit:x};
-        await render(canvas,project,{...section,slides:section.slides.map(s=>s===slide?proposed:s)},proposed);
+        await previewPages(x,headline,job);
         if(job!==chartJob) return;
         const checks=engine.findings(x,headline+' '+slide.body);
         const challenge=numeric && engine.suggestsCause(x,headline);
-        if(spec) node('span','Edit data here. Exports keep the plot as an image and the slide text editable.',feedback);
+        if(spec) node('span','PowerPoint groups labels and shapes for editing. Change values here to recalculate the plot. Slides and Canva keep the plot as a picture.',feedback);
         if (numeric && !challenge) {
           if (x.focus) node('span','Emphasis · '+x.focus+(x.annotation?' · '+x.annotation:''),feedback);
           else node('span','All rows carry equal weight.',feedback);
@@ -275,7 +304,7 @@
           node('span','Confirm that these parts make one whole before applying.',feedback).className='verify';
           return;
         }
-        visual={x,headline};
+        visual={x,headline,part:Number($('data-page').value||0)};
         $('data-apply').disabled=false;
       } catch(e) { if(job===chartJob) node('span',e.message,feedback).className='verify'; }
     },120);
@@ -292,6 +321,7 @@
     preview(true);
   };
   $('data-story').onchange=()=>{selectMessage();preview();};
+  $('data-slot').onchange=$('data-page').onchange=()=>preview();
   $('data-whole').onchange=()=>preview(!charts.shareChart($('data-kind').value));
   $('data-claim').oninput=()=>preview();
   $('data-kind').onchange=()=>{
@@ -307,6 +337,7 @@
         slide.title=draft.headline;
       }
       slide.exhibit=draft.x;
+      context.page.part=draft.part;
     } else delete slide.exhibit;
     if (section.storyboard) section.storyReview=true;
     complete(draft?'Visual applied. Select it to edit the values.':'Original picture restored. Review your headline.');
@@ -314,28 +345,63 @@
   }
   $('data-apply').onclick=()=>{if(visual)updateVisual(visual);};
   $('data-restore').onclick=()=>updateVisual(null);
-  function resetTheme() {
+  let masters=[];
+  const layoutLabel=n=>n+(n===1?' layout':' layouts');
+  function clearThemePreview() {
     themeJob++;
     theme=null;
     $('theme-preview').hidden=true;
     $('theme-details').replaceChildren();
+    $('theme-layout-field').hidden=true;
+    $('theme-han-field').hidden=true;
     $('theme-apply').disabled=true;
     $('theme-status').textContent='';
+  }
+  function resetTheme() {
+    clearThemePreview();
+    masters=[];
+    $('theme-master-field').hidden=true;
+    $('theme-master').replaceChildren();
+    $('theme-layouts').checked=true;
   }
   $('theme-file').onchange=async e=>{
     const file=e.target.files[0];
     if(!file)return;
     e.target.value='';
     resetTheme();
-    const job=themeJob, {project,page}=context;
+    const job=themeJob;
     $('theme-status').textContent='Reading theme on this device…';
     try {
-      const token=await window.ToneTheme.read(file);
+      const choices=await window.ToneTheme.masters(file);
       if(job!==themeJob)return;
+      masters=choices;
+      const select=$('theme-master');
+      select.replaceChildren(new Option('Select a master',''), ...masters.map((t,i)=>
+        new Option('Master '+(i+1)+' · '+t.accent+' · '+layoutLabel(t.template.layouts.length),i)));
+      $('theme-master-field').hidden=masters.length===1;
+      if (masters.length===1) select.value='0';
+      await previewTheme();
+    } catch(err) {if(job===themeJob)$('theme-status').textContent=err.message;}
+  };
+  async function previewTheme(keepHan=false) {
+    clearThemePreview();
+    const token=masters[$('theme-master').value];
+    if (!token) {
+      $('theme-status').textContent='Select one master to preview its design.';
+      return;
+    }
+    const job=themeJob, {project,page}=context;
+    try {
       const {primary,paper,accent,heading,paragraph,warnings}=token;
-      const next={...project.brand,colors:[primary,paper,accent,...project.brand.colors.slice(3)],heading,paragraph};
+      const {extraColors,fonts,layouts}=token.template;
+      if (!keepHan) $('theme-han').value=token.template.han;
+      $('theme-han-field').hidden=!['Hant','Hans'].every(code=>fonts.some(f=>f.script===code));
+      const template={...token.template,han:$('theme-han').value};
+      const accents=[extraColors.accent2,extraColors.accent3,extraColors.accent4].filter(Boolean);
+      const colors=[primary,paper,accent,...(accents.length?accents:project.brand.colors.slice(3))];
+      const next={...project.brand,colors,heading,paragraph,template};
       const canvas=$('theme-preview');
-      await render(canvas,{...project,brand:next},page.section,page.slide);
+      await render(canvas,{...project,brand:next},page.section,engine.view(page));
       if(job!==themeJob)return;
       const host=$('theme-details');
       node('strong','Proposed theme',host);
@@ -346,16 +412,39 @@
       }
       node('span','Heading · '+heading,host);
       node('span','Body · '+paragraph,host);
+      const more=node('details','',host);
+      node('summary','Review '+(3+Object.keys(extraColors).length)+' colours, fonts and '+layoutLabel(layouts.length),more);
+      for (const [key,colour] of Object.entries(extraColors)) {
+        const span=node('span',key+' · '+colour,more),swatch=document.createElement('i');
+        swatch.style.backgroundColor=colour;
+        span.prepend(swatch);
+      }
+      for (const pair of fonts) node('span',pair.script+' · '+(pair.heading||'–')+' / '+(pair.paragraph||'–'),more);
+      if (token.skipped) node('span','Layouts without supported placeholders · '+token.skipped,more);
+      for (const [i,slots] of layouts.entries()) {
+        const title='Layout '+(i+1)+' · '+slots.map(s=>s.type).join(', ');
+        node('span',title,more);
+        const diagram=node('canvas','',more);
+        diagram.width=240;diagram.height=135;
+        diagram.setAttribute('aria-label',title);
+        const g=diagram.getContext('2d');
+        g.fillStyle=paper;g.fillRect(0,0,240,135);g.strokeStyle=primary;
+        for (const b of slots) g.strokeRect(b.x*.0024,b.y*.00135,b.w*.0024,b.h*.00135);
+      }
+      $('theme-layout-field').hidden=!layouts.length;
       canvas.hidden=false;
       theme=next;
-      $('theme-status').textContent=warnings.join(' ') || 'Ready for review. Only the displayed colours and fonts will change.';
+      $('theme-status').textContent=warnings.join(' ') || 'Review the colours, fonts and layouts before applying.';
       $('theme-apply').disabled=false;
     } catch(err) {if(job===themeJob)$('theme-status').textContent=err.message;}
-  };
+  }
+  $('theme-master').onchange=()=>previewTheme();
+  $('theme-han').onchange=()=>previewTheme(true);
   $('theme-apply').onclick=()=>{
     if (!theme) return;
     const {project}=context;
     undo.set(project,project.brand);
+    if (!$('theme-layouts').checked) theme.template.layouts=[];
     project.brand=theme;
     complete('Theme applied. You can undo it here until you reopen the project.');
   };
@@ -388,10 +477,13 @@
     $('brief-error').hidden=true;
     $('plan-layouts').checked=false;
     planPreview();
-    const eligible=slide!==section.slides[0] && slide.slots.length===1;
-    $('chart-target').textContent=eligible?(x?'Edit the visual on “':'Replace the picture on “')+slide.title+'”. Your original stays in the private project.':
-      'Choose a content slide with one picture first. Openers and two-picture comparisons keep their layouts.';
+    const eligible=eligibleSlide();
+    $('chart-target').textContent=eligible?(x?'Edit the visual on “':'Add a visual to “')+slide.title+'”. You can restore the original picture later.':
+      'Choose a slide after the section opener. The opener keeps its full-size picture.';
     $('chart-editor').hidden=!eligible;
+    $('data-slot-field').hidden=slide.slots.length!==2;
+    $('data-slot').value=String(x?.slot??0);
+    $('data-page').replaceChildren(new Option('',String(page.part)));
     $('data-kind').value=x?.kind||'bars';
     $('data-basis').value=x?.basis||'Observed';
     $('data-unit').value=x?.unit||'';

@@ -4,7 +4,9 @@
   const $ = id => document.getElementById(id);
   const model = window.Tone, output = window.ToneExport;
   const standalone = document.documentElement.hasAttribute('data-tone-deck');
+  let privateEditor;
   if (standalone) {
+    $('resume-hint').textContent='Save private HTML downloads a new copy with your edits. Open that file to resume. Review materials stay in this tab.';
     $('review-file-types').textContent='Word, PowerPoint, Excel, CSV, text and more · For PDFs or photos, paste the text. The optional reader is separate from this HTML.';
   }
   const styles = {clean:'Slide zoom', noir:'Dark explainer', ai:'Product demo'};
@@ -87,8 +89,15 @@
       function compare() {
         if (!live() || !details.open || run.disabled) return;
         update();
-        const selected=pages.map((p,i)=>({p,i,section:options.indexOf(p.section)}))
-          .filter(({p,section})=>p.section===page.section||inputs[section]?.checked);
+        // Continuation pages share one authored title and body. Point back
+        // to the active continuation for this slide and the first for others.
+        const unique=new Map();
+        pages.forEach((p,i)=>{
+          const section=options.indexOf(p.section);
+          if((p.section===page.section||inputs[section]?.checked)&&(!unique.has(p.slide)||p===page))
+            unique.set(p.slide,{p,i,section});
+        });
+        const selected=[...unique.values()];
         const rows=selected.map(({p})=>({title:p.slide.title,body:p.slide.body||''}));
         let checked;
         try { checked=window.ToneEvidence.compareClaims(query,rows); }
@@ -143,14 +152,16 @@
   }
   function changed(value = true) {
     dirty = value;
-    $('state').textContent = dirty ? 'Unsaved changes · Use Save private JSON to keep your edits.' :
+    $('state').textContent = dirty ? (privateEditor && pages.length ?
+      'Unsaved changes · Choose Save private HTML, then reopen the downloaded copy.' :
+      'Unsaved changes · Use Save private JSON to keep your edits.') :
       pages.length ? 'Keep this HTML private. Change pictures or section order here, or export now.' :
       'Private project · Save your sheet before closing.';
   }
   function sequence(order) {
     return project.orders[order].flatMap(id => {
       const section = project.sections.find(s => s.id === id);
-      return section.slides.map(slide => ({slide, section}));
+      return window.TonePlan.frames(section);
     });
   }
   function show(view) {
@@ -168,11 +179,12 @@
       go(index);
     }
   }
-  function open(data) {
+  function open(data,start=0) {
     review.reset();
     project = data;
     pages = sequence(project.order);
-    index = 0;
+    index = Number.isInteger(start) && pages[start] ? start : 0;
+    $('save-html').hidden = !privateEditor || !pages.length;
     changed(false);
     $('title').textContent = project.title;
     $('brand').textContent = project.brand.name;
@@ -191,7 +203,7 @@
     $('open').disabled = true;
     $('deck').inert = true;
     $('order').inert = true;
-    const pauseButtons=['save','share','pptx','google-slides','canva'].map($).filter(b=>!b.disabled);
+    const pauseButtons=['save','save-html','share','pptx','google-slides','canva'].map($).filter(b=>!b.disabled);
     for (const b of pauseButtons) b.disabled=true;
     try {
       tell('Reading your local project…');
@@ -225,6 +237,12 @@
     }
   };
   action('save', () => { model.save(project); changed(false); tell('Project download requested. Keep the JSON private.'); });
+  action('save-html', () => {
+    if (!privateEditor || !pages.length) return;
+    model.saveHTML(project,index,privateEditor);
+    changed(false);
+    tell('Private HTML download requested. Reopen the new copy to continue. The original file is unchanged.');
+  });
   action('pptx', async () => {
     const origin = project;
     tell('Preparing your deck…');
@@ -235,6 +253,7 @@
   $('canva').onclick = () => {
     hidePicker();
     $('canva-count').textContent = 'Order '+(project.order+1)+' · '+pages.length+(pages.length===1?' slide':' slides');
+    window.ToneTheme.fontMenu(project,'canva');
     $('canva-status').textContent = '';
     canva.showModal();
     canva.scrollTop = 0;
@@ -246,7 +265,7 @@
     $('canva-close').textContent = 'Cancel';
     status.textContent = 'Preparing your local copy…';
     try {
-      const sent = await output.pptx(window.ToneSlides.snapshot(origin), () => canva.open && project === origin);
+      const sent = await output.portablePptx(window.ToneTheme.handoff(window.ToneSlides.snapshot(origin),'canva'), () => canva.open && project === origin);
       status.textContent = sent ? 'Download requested. Nothing was sent to Canva.' : 'Download cancelled.';
     } catch (e) {
       status.textContent = e.message || 'Check your images and try again.';
@@ -291,6 +310,7 @@
   $('google-slides').onclick = () => {
     hidePicker();
     $('slides-count').textContent = 'Order '+(project.order+1)+' · '+pages.length+(pages.length===1?' slide':' slides');
+    window.ToneTheme.fontMenu(project,'slides');
     $('slides-native').open = false;
     $('slides-one').hidden = pages.length===1;
     $('slides-one').textContent = 'Slide '+(index+1)+' script (.txt)';
@@ -314,8 +334,8 @@
     };
     try {
       notify('Preparing your local file…');
-      const snapshot = window.ToneSlides.snapshot(project);
-      if (pptx) await output.pptx(snapshot);
+      const snapshot = window.ToneTheme.handoff(window.ToneSlides.snapshot(project),'slides');
+      if (pptx) await output.portablePptx(snapshot,undefined,'slides');
       else await window.ToneSlides.download(snapshot,id==='slides-one' ? index : undefined);
       notify((pptx?'PowerPoint':'Script')+' download requested. Nothing was sent to Google.');
     } catch (e) { notify(e.message || 'Check your images and try again.'); }
@@ -341,28 +361,33 @@
     const job = jobs.get(canvas);
     const buffer = el('canvas');
     try {
-      await output.draw(buffer, job.data, job.section, job.slide);
+      await output.draw(buffer, job.data, job.section, window.TonePlan.view(job));
       if (canvas.isConnected && jobs.get(canvas) === job) {
         canvas.getContext('2d').drawImage(buffer, 0, 0, canvas.width, canvas.height);
       }
     } catch (e) { error(e); }
   }
   function refreshThumb() {
-    const thumb = $('film').children[index].firstElementChild;
-    jobs.set(thumb,{...jobs.get(thumb)});
-    paintThumb(thumb);
+    // All continuations share their photo, background and authored text.
+    pages.forEach(({slide},n)=>{
+      if (slide!==pages[index].slide) return;
+      const thumb = $('film').children[n].firstElementChild;
+      jobs.set(thumb,{...jobs.get(thumb)});
+      visible.observe(thumb);
+    });
   }
-  function thumbnail({slide,section}, n, order) {
+  function thumbnail(page, n, order) {
+    const {slide}=page, exhibit=window.TonePlan.view(page).exhibit;
     const canvas = el('canvas');
     canvas.width = 320; canvas.height = 180;
     const node = button('', () => {
       if (order === undefined) go(n);
       else choose(order, n);
     }, 'thumb');
-    const label = String(n+1).padStart(2,'0') + '  ' + slide.title;
+    const label = String(n+1).padStart(2,'0') + '  ' + (exhibit?.pages?exhibit.page+'/'+exhibit.pages+' · ':'') + slide.title;
     node.title = label;
     node.append(canvas, el('span',label));
-    jobs.set(canvas,{data:order === undefined ? project : {...project,order}, slide,section});
+    jobs.set(canvas,{data:order === undefined ? project : {...project,order}, ...page});
     visible.observe(canvas);
     return node;
   }
@@ -395,11 +420,12 @@
     $('film').replaceChildren(...pages.map((page,n) => thumbnail(page,n)));
   }
   function paint() {
-    const {section,slide} = pages[index];
-    const background = model.background(section,slide);
+    const {section,slide:source} = pages[index];
+    const background = model.background(section,source);
+    const slide = window.TonePlan.view(pages[index]);
     const visual=slide.exhibit;
     const spoken=visual?[visual.title,visual.basis,visual.unit,visual.focus?'Highlighted '+visual.focus:'',visual.annotation,...(window.ToneCharts?.get(visual.kind)?[window.ToneCharts.describe(visual)]:visual.rows.map(r=>r.label+' '+r.value)),visual.source]:[];
-    $('slide').setAttribute('aria-label', [slide.title,slide.body,...spoken].join(' '));
+    $('slide').setAttribute('aria-label', [slide.title,slide.body,visual?.pages?'Page '+visual.page+' of '+visual.pages:'',...spoken].join(' '));
     output.draw($('slide'),project,section,slide).catch(error);
     $('background').hidden = !background;
     if (background) $('background-swatch').src = model.active(background);
@@ -408,7 +434,7 @@
       const active = slot.options[slot.selected];
       return el('p',label+' · '+(active ? active.credit+' '+active.source : 'Local upload · Verify usage rights'));
     }
-    const credits = visual?[]:slide.slots.map((slot,i) => credit(slot,'Image '+(i+1)));
+    const credits = slide.slots.flatMap((slot,i) => visual && i===(visual.slot??0)?[]:[credit(slot,'Image '+(i+1))]);
     if (background) credits.unshift(credit(background,'Background'));
     $('credits').replaceChildren(...credits);
   }
@@ -430,7 +456,7 @@
     $('next').setAttribute('aria-haspopup',boundary?'dialog':'false');
     const frames = output.regions(section,slide);
     $('layout-field').hidden = slide === section.slides[0] || !!slide.exhibit;
-    $('chart-open').hidden = slide === section.slides[0] || slide.slots.length!==1;
+    $('chart-open').hidden = slide === section.slides[0];
     $('chart-open').textContent = slide.exhibit ? 'Edit visual' : 'Chart or steps';
     const layouts = slide.slots.length > 1 ? ['Auto','Comparison'] :
       ['Auto','Feature','Evidence','Comparison','Statement'];
@@ -439,13 +465,14 @@
     const requested = slide.layout || 'auto';
     $('layout').value = options.some(o => o.value === requested) ? requested : 'comparison';
     $('regions').replaceChildren(...slide.slots.map((slot,i) => {
-      const region = button('', () => slide.exhibit ? design('chart') : chooseLayer(region,slot,i), 'region');
+      const isVisual = slide.exhibit && i===(slide.exhibit.slot??0);
+      const region = button('', () => isVisual ? design('chart') : chooseLayer(region,slot,i), 'region');
       const {x,y,w,h} = frames[i];
       Object.assign(region.style, {
         left:100*x/output.width+'%', top:100*y/output.height+'%',
         width:100*w/output.width+'%', height:100*h/output.height+'%'
       });
-      if (slide.exhibit) {
+      if (isVisual) {
         region.setAttribute('aria-label','Edit visual for '+slide.title);
         region.setAttribute('aria-haspopup','dialog');
         region.onpointerenter=hidePicker;
@@ -475,7 +502,8 @@
     window.ToneDesign.open({project,page,commit(message){
       changed();
       pages=sequence(project.order);
-      index=pages.findIndex(p=>p.slide===page.slide);
+      index=pages.findIndex(p=>p.slide===page.slide && p.part===page.part);
+      if(index<0) index=pages.findIndex(p=>p.slide===page.slide);
       show('deck');
       tell(message);
     }},tab);
@@ -484,7 +512,8 @@
   $('chart-open').onclick=()=>design('chart');
   $('present').onclick=()=>{
     hidePicker();
-    window.ToneShow.open({project,pages,index,onExit:n=>{index=n;show('deck');}});
+    const views=pages.map(page=>({section:page.section,slide:window.TonePlan.view(page)}));
+    window.ToneShow.open({project,pages:views,index,onExit:n=>{index=n;show('deck');}});
   };
   $('layout').onfocus = hidePicker;
   $('layout').onchange = () => {

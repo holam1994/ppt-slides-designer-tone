@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ppt-slides-designer-tone",
-  "version": "0.6.2",
+  "version": "0.7.1",
   "description": "Make a PowerPoint, Google Slides or Canva presentation from your sources. Start with an interactive HTML deck and choose an export.",
   "extensions": {
     "com.openai": {

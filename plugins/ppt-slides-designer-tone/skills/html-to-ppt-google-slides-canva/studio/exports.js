@@ -22,24 +22,41 @@
     const sw = w / scale, sh = h / scale;
     ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,x,y,w,h);
   }
-  function face(p,bold) {
-    const name=bold ? p.brand.heading : p.brand.paragraph;
-    return name && /^[\p{L}\p{N} .-]{1,45}$/u.test(name) ? name : 'Arial';
+  function face(p,bold,value) {
+    const name=window.ToneTheme?.family(p.brand,bold,value) || (bold ? p.brand.heading : p.brand.paragraph);
+    return name && name.length<=45 && /^[\p{L}\p{M}\p{N} .-]+$/u.test(name) ? name : 'Arial';
   }
-  const font = (size, bold, family='Arial') => (bold ? 'bold ' : '') + size + 'px "'+family+'", sans-serif';
+  function font(size,bold,family='Arial',faces) {
+    const names=faces?[...new Set([faces.latin,faces.ea,faces.cs,family].filter(Boolean))]:[family];
+    return (bold?'bold ':'')+size+'px "'+names.join('", "')+'", sans-serif';
+  }
+  const graphemes=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  function clusters(text) {
+    return graphemes?Array.from(graphemes.segment(text),s=>s.segment):Array.from(text);
+  }
   function linesFor(ctx, text, width) {
     const lines = [];
     for (const para of String(text || '').split(/\r?\n/)) {
       let line = '';
-      for (const part of para.match(/\s+|[\u3000-\u9fff]|[^\s\u3000-\u9fff]+/gu) || []) {
+      let word='';
+      const parts=[];
+      for (const glyph of clusters(para)) {
+        if (/^[\s\u3000-\u9fff\p{Script=Han}\p{Script=Hangul}]/u.test(glyph)) {
+          if (word) parts.push(word);
+          word='';
+          parts.push(glyph);
+        } else word+=glyph;
+      }
+      if (word) parts.push(word);
+      for (const part of parts) {
         if (ctx.measureText(line + part).width > width) {
           if (line) lines.push(line.trimEnd());
           line = '';
         }
         if (!line && !part.trim()) continue;
         if (ctx.measureText(part).width > width) {
-          for (const c of part) {
-            if (ctx.measureText(line+c).width > width) { lines.push(line); line = ''; }
+          for (const c of clusters(part)) {
+            if (line && ctx.measureText(line+c).width > width) { lines.push(line); line = ''; }
             line += c;
           }
         } else line += part;
@@ -48,10 +65,11 @@
     }
     return lines;
   }
-  function fit(ctx,text,w,h,max,bold,family) {
+  function fit(ctx,text,w,h,max,bold,family,faces) {
     for (let size=max; size>=10; size--) {
-      ctx.font = font(size,bold,family);
-      const lines = linesFor(ctx,text,w * 0.97);
+      ctx.font = font(size,bold,family,faces);
+      // Keep spare width for imported titles when another app substitutes a font.
+      const lines = linesFor(ctx,text,w * (bold && max>=40 ? .91 : .97));
       if (lines.length * size * 1.22 <= h) return {lines,size};
     }
     throw new Error('Too much text for this slide. Shorten it or split it in two.');
@@ -61,6 +79,7 @@
     const index=section.slides.findIndex(s=>s.id===slide.id);
     if (index===0) return 'opener';
     if (slide.exhibit) {
+      if (slide.slots.length===2) return slide.exhibit.slot===1?'evidence':'reverse';
       if (slide.exhibit.kind==='table') return 'reverse';
       if (slide.exhibit.kind==='steps' && slide.body.length<135) return 'measure';
       return 'evidence';
@@ -79,6 +98,11 @@
   }
   function regions(section,slide) {
     const box=(x,y,w,h)=>({x,y,w,h});
+    if (slide.exhibit && slide.slots.length===2) {
+      return slide.exhibit.slot===1
+        ? [box(50,280,386,174),box(534,79,698,562)]
+        : [box(44,79,698,562),box(844,280,386,174)];
+    }
     switch (composition(section,slide)) {
       case 'opener': return [box(0,0,W,H)];
       case 'measure': return slide.exhibit?[box(575,84,670,562)]:[box(612,139,610,476)];
@@ -167,7 +191,7 @@
     const note=step?'':data.annotation;
     const left=x+32, span=w-64;
     const top=y+(note?149:110), bottom=y+h-86, pitch=(bottom-top)/rows.length;
-    const peak=bars ? Math.max(...rows.map(row=>row.value)) : 0;
+    const peak=bars ? Math.max(data.peak||0,...rows.map(row=>row.value)) : 0;
     const percent=/^(%|％|percent|pct|percentage|百分比)$/i.test(unit);
     const scale=percent && peak<=100 ? 100 : peak;
     const headingUnit=percent?'':unit;
@@ -188,8 +212,8 @@
         text(value,left+284,start+6,span-284,pitch-12,24,ink,false,'middle');
       } else {
         const barH=Math.min(23,pitch*0.22);
-        const rowH=bars ? Math.min(pitch-barH-15,53) : pitch-12;
-        const rowY=bars ? start+(pitch-rowH-barH-5)/2 : start+6;
+        const rowH=bars ? Math.min(pitch-barH-(rows.length>5?10:15),53) : pitch-(rows.length>7?6:12);
+        const rowY=bars ? start+(pitch-rowH-barH-5)/2 : start+(pitch-rowH)/2;
         const selected=!!focus && name===focus;
         const colour=selected?mark:quiet;
         // Weight conveys the comparison even in a monochrome printout.
@@ -203,22 +227,25 @@
     });
     rect(left,bottom+4,span,1,rule);
     const basis=data.basis || (step ? 'Plan' : 'Observed');
-    text([basis,source].filter(Boolean).join(' · '),left,bottom+12,span,61,18,ink,false,'middle');
+    text([basis,source,data.pages>1?data.page+' / '+data.pages:''].filter(Boolean).join(' · '),
+      left,bottom+12,span,61,18,ink,false,'middle');
   }
   // Use one geometry model so carousel targets, thumbnails and editable shapes line up.
-  async function layout(p,section,slide) {
+  async function layout(p,section,slide,editable=false) {
     const [ink,paper,accent] = palette(p);
     const mode=composition(section,slide), opener=mode==='opener', frames=regions(section,slide);
     const exhibit=!opener && slide.exhibit;
-    const images=exhibit ? [] : await Promise.all(slide.slots.map(loadImage));
+    const plotSlot=exhibit ? exhibit.slot||0 : -1;
+    const images=await Promise.all(slide.slots.map((slot,i)=>i===plotSlot?null:loadImage(slot)));
     const count = label(p.orders[p.order].indexOf(section.id)+1);
     const scene = [];
     const ctx = document.createElement('canvas').getContext('2d');
     const rect = (x,y,w,h,fill,alpha=1) => scene.push({kind:'rect',x,y,w,h,fill,alpha});
     const text = (value,x,y,w,h,max,fill,bold=false,anchor='top',right=false) => {
       if (!value) return;
-      const family = face(p,bold);
-      const {size,lines} = fit(ctx,value,w,h,max,bold,family);
+      const family = face(p,bold,value);
+      const faces = window.ToneTheme?.faces(p.brand,bold,value,face(p,bold));
+      const {size,lines} = fit(ctx,value,w,h,max,bold,family,faces);
       const block = lines.length*size*1.22;
       const top = y + (anchor==='bottom' ? h-block : anchor==='middle' ? (h-block)/2 : 0);
       if (right) {
@@ -226,7 +253,7 @@
         x+=offset;
         w-=offset;
       }
-      scene.push({kind:'text',x,y:top,w,h:block,lines,size,bold,fill,family});
+      scene.push({kind:'text',x,y:top,w,h:block,lines,size,bold,fill,family,faces});
       return top + block;
     };
     rect(0,0,W,H,paper);
@@ -244,29 +271,38 @@
     const bg=window.Tone.background(section,slide);
     scene.push({kind:'image',img:await loadImage(bg),x:0,y:0,w:W,h:H,backdrop:{mode,ink:dark,paper}});
     const folio=count+'   /   '+section.title;
-    const page=label(section.slides.findIndex(s=>s.id===slide.id)+1);
+    const page=label(slide.folio || section.slides.findIndex(s=>s.id===slide.id)+1);
     const caption=(x,y,w,fg)=>{
       text(folio,x,y,w-65,52,18,fg,true);
       const surface=fg==='#FFFFFF'?dark:paper;
       text(page,x+w-33,y,40,38,19,!exhibit && contrast(accent,surface)>=5?accent:fg,true);
     };
     const base=(x,w,max,low)=>{
+      if (exhibit && frames.length===2) {
+        text(slide.title,x,111,w,139,43,onPaper,true);
+        text(slide.body,x,480,w,137,24,onPaper);
+        return;
+      }
       const end=text(slide.title,x,low?140:157,w,low?211:230,max,onPaper,true);
-      const start=Math.max(end+19,low?280:300);
+      // Multiline headings can occupy extra vertical space on Slides import.
+      const start=Math.max(end+(scene.at(-1).lines?.length>=3?42:30),low?280:300);
       text(slide.body,x,start,w,613-start,low?26:29,onPaper);
     };
     if (exhibit && window.ToneCharts?.get(exhibit.kind)) {
       const charts=window.ToneCharts,spec=charts.get(exhibit.kind);
-      const {x,y,w,h}=frames[0],left=x+(w-640)/2;
+      const {x,y,w,h}=frames[plotSlot],left=x+(w-640)/2;
       rect(x,y,w,h,'#FFFFFF');
       text(exhibit.title,left,y+10,495,73,30,dark,true,'middle');
       text(exhibit.unit,left+503,y+10,137,73,20,dark,false,'middle',true);
-      const img=charts.render(spec,exhibit.rows.map(charts.fields),exhibit.unit,exhibit.focus,dark,emphasis(accent));
-      scene.push({kind:'image',chart:true,img,x:left,y:y+92,w:640,h:380,alt:[spec.label,exhibit.title,exhibit.basis,exhibit.unit].join(' · ')});
+      const recording=editable?window.ToneEditable.capture():null;
+      const img=charts.render(spec,exhibit.rows.map(charts.fields),exhibit.unit,exhibit.focus,dark,emphasis(accent),2,recording?.observe);
+      scene.push({kind:'image',chart:true,img,marks:recording?.marks,x:left,y:y+92,w:640,h:380,
+        alt:[spec.label,exhibit.title,exhibit.basis,exhibit.unit].join(' · ')});
       rect(left,y+h-77,640,1,'#CBD3D3');
       text(exhibit.basis+' · '+exhibit.source,left,y+h-70,640,60,18,dark,false,'middle');
-    } else if (exhibit) exhibitScene(exhibit,frames[0],rect,text,dark,accent);
+    } else if (exhibit) exhibitScene(exhibit,frames[plotSlot],rect,text,dark,accent);
     images.forEach((img,i)=>{
+      if(!img) return;
       const contain=['measure','evidence','reverse','comparison'].includes(mode);
       scene.push({kind:'image',img,...frames[i],contain:contain?'#FFFFFF':null});
     });
@@ -283,7 +319,8 @@
     } else if (mode==='feature') {
       caption(59,55,540,'#FFFFFF');
       const end=text(slide.title,55,156,562,241,70,'#FFFFFF',true);
-      text(slide.body,60,end+25,536,605-end,28,'#FFFFFF');
+      const start=end+(scene.at(-1).lines?.length>=3?42:30);
+      text(slide.body,60,start,536,630-start,28,'#FFFFFF');
       text(p.brand.name,60,643,540,44,17,'#FFFFFF');
     } else if (mode==='statement') {
       caption(574,53,638,onPaper);
@@ -305,7 +342,7 @@
       if (kind === 'rect') {
         ctx.globalAlpha = alpha; ctx.fillRect(x,y,w,h); ctx.globalAlpha = 1;
       } else {
-        ctx.font = font(size,bold,item.family);
+        ctx.font = font(size,bold,item.family,item.faces);
         ctx.textBaseline = 'top';
         lines.forEach((line,i)=>ctx.fillText(line,x,y+size*(0.07+1.22*i)));
       }
@@ -366,14 +403,15 @@
     return function copy(g,value,x,y,w,h,size,fill,bold=false,typed=1) {
       if (!value) return;
       const key=JSON.stringify([value,w,h,size,bold]);
-      const family=face(p,bold);
       if (!cache.has(key)) {
-        const fitted=fit(g,value.replace(/\s+/gu,' '),w,h,size,bold,family);
-        const rows=fitted.lines.map(line=>Array.from(line));
-        cache.set(key,{rows,size:fitted.size,count:rows.reduce((n,row)=>n+row.length,0)});
+        const family=face(p,bold,value);
+        const faces=window.ToneTheme?.faces(p.brand,bold,value,face(p,bold));
+        const fitted=fit(g,value.replace(/\s+/gu,' '),w,h,size,bold,family,faces);
+        const rows=fitted.lines.map(clusters);
+        cache.set(key,{rows,family,faces,size:fitted.size,count:rows.reduce((n,row)=>n+row.length,0)});
       }
       const entry=cache.get(key);
-      g.font=font(entry.size,bold,family);
+      g.font=font(entry.size,bold,entry.family,entry.faces);
       g.fillStyle=fill; g.textBaseline='middle';
       const leading=entry.size*1.22;
       const start=y+(h-leading*(entry.rows.length-1))/2;
@@ -541,8 +579,11 @@
       const start=end;
       end+=item.seconds;
       if (slide.exhibit) {
-        const page={...slide,title:item.title,body:item.body||''};
-        return {...item,start,still:await layout(p,section,page)};
+        const pages=window.TonePlan?.paginate?.(slide)||[slide];
+        // One legible page per scene. The deck retains every continuation.
+        const page=pages.find(v=>v.exhibit?.focus)||pages[0];
+        const still=await layout(p,section,{...page,title:item.title,body:item.body||''});
+        return {...item,start,still};
       }
       const numeric=window.ToneStory.highlight(item);
       return {...item,start,numeric,images:await loaded.get(item.slideId)};
@@ -838,13 +879,21 @@
   function transform({x,y,w,h}) {
     return '<a:xfrm><a:off x="'+emu(x)+'" y="'+emu(y)+'"/><a:ext cx="'+emu(w)+'" cy="'+emu(h)+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
   }
-  function shape(s,id) {
+  function shape(s,id,google=false) {
     const isText=s.kind==='text';
     const head='<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+(isText?'Text ':'Fill ')+id+'"/><p:cNvSpPr'+(isText?' txBox="1"':'')+'/><p:nvPr/></p:nvSpPr><p:spPr>'+transform(s);
     if(!isText) return head+fill(s.fill,s.alpha)+noStroke+'</p:spPr></p:sp>';
-    const run='<a:rPr sz="'+(s.size*75)+'" b="'+(s.bold?1:0)+'">'+fill(s.fill)+'<a:latin typeface="'+esc(s.family)+'"/></a:rPr>';
-    const lines=s.lines.map(line=>'<a:p><a:pPr algn="l"><a:lnSpc><a:spcPts val="'+Math.round(s.size*75*1.22)+'"/></a:lnSpc><a:buNone/></a:pPr><a:r>'+run+'<a:t>'+esc(line)+'</a:t></a:r></a:p>').join('');
-    return head+'<a:noFill/>'+noStroke+'</p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>'+lines+'</p:txBody></p:sp>';
+    const faces=['latin','ea','cs'].map(script=>'<a:'+script+' typeface="'+esc(s.faces?.[script] || s.family)+'"/>').join('');
+    const run='<a:rPr sz="'+Math.round(s.size*75)+'" b="'+(s.bold?1:0)+'">'+fill(s.fill,s.alpha)+faces+'</a:rPr>';
+    // Google interprets point leading as a percentage of normal line height.
+    const spacing=(google?'<a:lnSpc><a:spcPct val="100000"/></a:lnSpc>':
+      '<a:lnSpc><a:spcPts val="'+Math.round(s.size*75*1.22)+'"/></a:lnSpc>')+
+      '<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>';
+    const lines=s.lines.map(line=>{
+      const rtl=/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(line)?' rtl="1"':'';
+      return '<a:p><a:pPr algn="'+(s.align||'l')+'"'+rtl+'>'+spacing+'<a:buNone/></a:pPr><a:r>'+run+'<a:t>'+esc(line)+'</a:t></a:r></a:p>';
+    }).join('');
+    return head+'<a:noFill/>'+noStroke+'</p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="'+(s.middle?'ctr':'t')+'"><a:noAutofit/></a:bodyPr><a:lstStyle/>'+lines+'</p:txBody></p:sp>';
   }
   function picture(s,id,rId) {
     return '<p:pic><p:nvPicPr><p:cNvPr id="'+id+'" name="Image '+id+'"'+(s.alt?' descr="'+esc(s.alt)+'"':'')+'/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId'+rId+'"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>'+transform(s)+noStroke+'</p:spPr></p:pic>';
@@ -869,18 +918,40 @@
     if (!blob || !blob.size || blob.type!==type) throw new Error('Slide image conversion failed. No deck was saved.');
     return blob;
   }
-  function theme(p) {
+  function theme(p,template) {
     const [ink,paper,accent]=palette(p);
     const keys=['dk1','lt1','dk2','lt2','accent1','accent2','accent3','accent4','accent5','accent6','hlink','folHlink'];
     const values=[ink,paper,'#151515','#FAFAFA',accent,ink,'#424242','#696969','#949494','#D5D5D5',ink,ink];
-    const colors=keys.map((k,i)=>'<a:'+k+'><a:srgbClr val="'+rgb(values[i])+'"/></a:'+k+'>').join('');
-    const fonts=['majorFont','minorFont'].map((k,i)=>'<a:'+k+'><a:latin typeface="'+esc(face(p,!i))+'"/><a:ea typeface=""/><a:cs typeface=""/></a:'+k+'>').join('');
+    const colors=keys.map((k,i)=>'<a:'+k+'><a:srgbClr val="'+rgb(template?.extraColors[k] || values[i])+'"/></a:'+k+'>').join('');
+    const scripts=template?.fonts || [];
+    const fonts=['majorFont','minorFont'].map((k,i)=>{
+      const role=i?'paragraph':'heading';
+      const defaults=['ea','cs'].map(s=>'<a:'+s+' typeface="'+esc(scripts.find(f=>f.script===s)?.[role] || '')+'"/>').join('');
+      const extras=scripts.filter(f=>f.script.length===4 && f[role]).map(f=>
+        '<a:font script="'+f.script+'" typeface="'+esc(f[role])+'"/>').join('');
+      return '<a:'+k+'><a:latin typeface="'+esc(face(p,!i))+'"/>'+defaults+extras+'</a:'+k+'>';
+    }).join('');
     const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
     const strokes=[9525,19050,28575].map(w=>'<a:ln w="'+w+'">'+solid+'<a:prstDash val="solid"/></a:ln>').join('');
     return '<a:theme'+ns+' name="Tone"><a:themeElements><a:clrScheme name="Brand">'+colors+'</a:clrScheme><a:fontScheme name="Brand">'+fonts+'</a:fontScheme><a:fmtScheme name="Tone"><a:fillStyleLst>'+solid.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+strokes+'</a:lnStyleLst><a:effectStyleLst>'+'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+solid.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
   }
 
-  async function buildDeck(p,flat,current) {
+  // Preserve the current composition on a blank layout. Additional layouts
+  // appear in PowerPoint's New Slide menu for native authoring. Rebuild them
+  // from approved types and coordinates, never from XML in the source file.
+  function layoutShapes(boxes) {
+    return boxes.map(({type,x,y,w,h},i)=>{
+      const frame={x:x*W/100000,y:y*H/100000,w:w*W/100000,h:h*H/100000};
+      const heading=type==='title'||type==='ctrTitle', role=heading?'mj':'mn';
+      const font='<a:latin typeface="+'+role+'-lt"/><a:ea typeface="+'+role+'-ea"/><a:cs typeface="+'+role+'-cs"/>';
+      return '<p:sp><p:nvSpPr><p:cNvPr id="'+(i+2)+'" name="Placeholder '+(i+1)+'"/>'+
+        '<p:cNvSpPr/><p:nvPr><p:ph type="'+type+'" idx="'+i+'"/></p:nvPr></p:nvSpPr>'+
+        '<p:spPr>'+transform(frame)+'</p:spPr><p:txBody><a:bodyPr/><a:lstStyle><a:lvl1pPr>'+
+        '<a:defRPr sz="'+(heading?3400:2000)+'">'+font+'</a:defRPr></a:lvl1pPr></a:lstStyle><a:p/></p:txBody></p:sp>';
+    }).join('');
+  }
+  async function buildDeck(p,mode,current) {
+    const flat=mode==='safe',editable=mode==='editable';
     const files=new Map();
     let types='<Types xmlns="'+base+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>';
     const part=(path,type,content)=>{
@@ -891,26 +962,41 @@
       const links=items.map(([type,dst],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+type+'" Target="'+dst+'"/>').join('');
       files.set(path+'.rels',xml+'<Relationships xmlns="'+base+'package/2006/relationships">'+links+'</Relationships>');
     }
-    const tree=(shapes='')=>'<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'+shapes+'</p:spTree></p:cSld>';
+    const tree=(shapes='',name='')=>'<p:cSld'+(name?' name="'+esc(name)+'"':'')+'><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'+shapes+'</p:spTree></p:cSld>';
     const mapping='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
     relationships('_rels/',[['officeDocument','ppt/presentation.xml']]);
-    relationships('ppt/slideMasters/_rels/slideMaster1.xml',[['slideLayout','../slideLayouts/slideLayout1.xml'],['theme','../theme/theme1.xml']]);
-    relationships('ppt/slideLayouts/_rels/slideLayout1.xml',[['slideMaster','../slideMasters/slideMaster1.xml']]);
-    part('theme/theme1','theme',theme(flat?{brand:{colors:[]}}:p));
-    part('slideMasters/slideMaster1','slideMaster','<p:sldMaster'+ns+'>'+tree()+'<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>');
-    part('slideLayouts/slideLayout1','slideLayout','<p:sldLayout'+ns+' type="blank" preserve="1">'+tree()+mapping+'</p:sldLayout>');
+    // Keep unused layouts, extra template colours and script fonts out of portable files.
+    const template=editable && p.brand.template?window.ToneTheme.validate(p.brand.template):null;
+    const masterRels=[];
+    const layoutIds=[[],...(template?.layouts || [])].map((boxes,i)=>{
+      const file='slideLayout'+(i+1), type=i?'cust':'blank';
+      masterRels.push(['slideLayout','../slideLayouts/'+file+'.xml']);
+      relationships('ppt/slideLayouts/_rels/'+file+'.xml',[['slideMaster','../slideMasters/slideMaster1.xml']]);
+      part('slideLayouts/'+file,'slideLayout','<p:sldLayout'+ns+' type="'+type+'" preserve="1">'+
+        tree(layoutShapes(boxes),i?'Template layout '+i:'')+mapping+'</p:sldLayout>');
+      return '<p:sldLayoutId id="'+(2147483649+i)+'" r:id="rId'+(i+1)+'"/>';
+    }).join('');
+    relationships('ppt/slideMasters/_rels/slideMaster1.xml',[...masterRels,['theme','../theme/theme1.xml']]);
+    part('theme/theme1','theme',theme(flat?{brand:{colors:[]}}:p,template));
+    part('slideMasters/slideMaster1','slideMaster','<p:sldMaster'+ns+'>'+tree()+'<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst>'+layoutIds+'</p:sldLayoutIdLst></p:sldMaster>');
     const deckRels=[['slideMaster','slideMasters/slideMaster1.xml']];
     let ids='', n=0, media=0, mediaBytes=0;
     for (const key of p.orders[p.order]) {
       const section=p.sections.find(s=>s.id===key);
       for (const slide of section.slides) {
         if (current && !current()) return false;
-        const scene=await layout(p,section,slide);
+        const scene=await layout(p,section,slide,editable);
         const refs=[['slideLayout','../slideLayouts/slideLayout1.xml']];
         const items=flat?[{kind:'image',x:0,y:0,w:W,h:H,scene}]:scene;
-        let shapes='';
-        for (const [i,s] of items.entries()) {
-          if (s.kind!=='image') { shapes+=shape(s,i+2); continue; }
+        let shapes='',lastId=1;
+        const nextId=()=>++lastId;
+        for (const s of items) {
+          if (s.kind!=='image') { shapes+=shape(s,nextId(),mode==='google'); continue; }
+          if (editable && s.chart) {
+            const faces=mark=>window.ToneTheme?.faces(p.brand,mark.bold,mark.lines.join(' '),mark.family);
+            shapes+=window.ToneEditable.group(s,nextId,{emu,esc,shape,fill,faces});
+            continue;
+          }
           const blob=await renderPicture(s);
           mediaBytes+=blob.size;
           if (mediaBytes>80*1024*1024) throw new Error('Slide images exceed 80 MiB. Split the deck into smaller presentations.');
@@ -918,7 +1004,7 @@
           const name='media/image'+(++media)+'.'+ext;
           files.set('ppt/'+name,new Uint8Array(await blob.arrayBuffer()));
           refs.push(['image','../'+name]);
-          shapes+=picture(s,i+2,refs.length);
+          shapes+=picture(s,nextId(),refs.length);
         }
         const name='slide'+(++n);
         relationships('ppt/slides/_rels/'+name+'.xml',refs);
@@ -935,7 +1021,8 @@
     download(archive(files),flat?'presentation-safe-share.pptx':'presentation.pptx');
     return true;
   }
-  const pptx=(p,current)=>buildDeck(p,false,current);
-  const safePptx=(p,current)=>buildDeck(p,true,current);
-  window.ToneExport = {draw,preview,video,frame,pptx,safePptx,layout,regions,paintImage,cover,download,width:W,height:H};
+  const pptx=(p,current)=>buildDeck(p,'editable',current);
+  const portablePptx=(p,current,target)=>buildDeck(p,target==='slides'?'google':'portable',current);
+  const safePptx=(p,current)=>buildDeck(p,'safe',current);
+  window.ToneExport = {draw,preview,video,frame,pptx,portablePptx,safePptx,layout,regions,paintImage,cover,download,width:W,height:H};
 })();

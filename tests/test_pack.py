@@ -92,6 +92,27 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(PlanError):
             self.build()
 
+    def test_long_table_on_either_side_requires_a_real_target(self):
+        x = {'kind': 'table', 'basis': 'Observed', 'title': 'Visitors', 'source': 'April 2026',
+             'unit': 'people', 'rows': [{'label': f'Bay {i}', 'value': i} for i in range(100)]}
+        page = {**self.slide, 'id': 'two', 'exhibit': x, 'slots': [self.slot, self.slot]}
+        self.part['slides'].append(page)
+        for slot in [0, 1]:
+            x['slot'] = slot
+            self.assertEqual(x, self.build()['sections'][0]['slides'][1]['exhibit'])
+        for slot in [2, -1, True, '0', 1.5]:
+            x['slot'] = slot
+            with self.assertRaises(PlanError):
+                self.build()
+        page['slots'] = [self.slot]
+        x['slot'] = 1
+        with self.assertRaises(PlanError):
+            self.build()
+        x['slot'] = 0
+        x['rows'].append({'label': 'Extra', 'value': 1})
+        with self.assertRaises(PlanError):
+            self.build()
+
     def test_editable_visual_and_strategy(self):
         self.plan['strategy'] = {'audience': 'approval', 'goal': 'Choose a walk', 'secret': CANARY}
         x = {'kind': 'bars', 'basis': 'Target', 'source': 'April log', 'unit': 'people',

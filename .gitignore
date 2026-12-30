@@ -159,3 +159,12 @@
 !plugins/ppt-slides-designer-tone/skills/set-up-tone-studio/agents/
 !plugins/ppt-slides-designer-tone/skills/set-up-tone-studio/agents/openai.yaml
 !plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/setup.md
+!tests/editable_browser.py
+!tests/template_browser.py
+!tests/portable_browser.py
+!tests/expanded.test.cjs
+!tests/test_expanded.py
+!tests/test_native_masters.py
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/native_masters.py
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/editable.js
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/borders.js

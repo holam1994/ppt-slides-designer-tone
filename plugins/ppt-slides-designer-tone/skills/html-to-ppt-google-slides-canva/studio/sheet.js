@@ -56,10 +56,10 @@
     add(mood,'p','direction',b.imagery);
     const sections=p.orders[p.order].map(id=>p.sections.find(s=>s.id===id));
     const slides=sections.flatMap(s=>s.slides);
-    // A replaced picture is a private draft. Only show the selected backdrop.
-    const artwork=slide=>Tone.active(slide.exhibit
-      ? Tone.background(sections.find(section=>section.slides.includes(slide)),slide)
-      : slide.slots[0]);
+    // A replaced picture stays private. Use the other visible picture when
+    // available and the selected background when the chart fills its slot.
+    const artwork=slide=>Tone.active(slide.slots.find((_,i)=>!slide.exhibit || i!==(slide.exhibit.slot??0))
+      || Tone.background(sections.find(section=>section.slides.includes(slide)),slide));
     if (b.examples?.length) {
       for (const a of b.examples) image(mood,a.src,a.credit);
     } else for(const slide of slides.slice(0,4)) image(mood,artwork(slide),slide.title);

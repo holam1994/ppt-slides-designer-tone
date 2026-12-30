@@ -98,6 +98,7 @@
       logos:[], examples:[], headline:text(b.headline || raw.title,100), heading:text(b.heading || 'Georgia',45),
       paragraph:text(b.paragraph || 'Arial',45)
     };
+    if (Object.hasOwn(b,'template')) brand.template=window.ToneTheme.validate(b.template);
     for (const logo of list(b.logos || [],0,4,'logos')) {
       brand.logos.push({label:text(logo.label,35),use:text(logo.use,78),src:await decode(logo.src,true)});
     }
@@ -123,8 +124,8 @@
           item.slots.push(next);
         }
         if (slide.exhibit!==undefined) {
-          check(!first && item.slots.length===1,'Add a visual to a single-picture content slide.');
-          item.exhibit=window.TonePlan.exhibit(slide.exhibit);
+          check(!first,'Add a visual to a content slide after the opener.');
+          item.exhibit=window.TonePlan.exhibit(slide.exhibit,item.slots.length);
         }
         part.slides.push(item);
         if (first) {
@@ -166,11 +167,26 @@
   function download(name, data, type = 'text/markdown') {
     const blob = new Blob([data], {type});
     check(blob.size <= 80*1024*1024,'Reduce project images to fit the 80 MiB limit.');
+    offer(name,blob);
+  }
+  function offer(name,blob) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
   function save(p) { download('tone-project.json',JSON.stringify(p),'application/json'); }
+  function saveHTML(p,index,editor) {
+    // The packer supplies the blank editor and the exact CSP-approved runtime.
+    // Never serialize the live document. It can contain session-only evidence.
+    const json = JSON.stringify(p);
+    check(new Blob([json]).size <= 80*1024*1024,'Reduce project images to fit the 80 MiB limit.');
+    const payload = json.replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+    const head = editor.head.replace('data-tone-deck>', 'data-tone-deck data-start="'+index+'">');
+    const tag = 'script';
+    const file = new Blob([head,'<'+tag+' type="application/json" id="tone-project">',payload,
+      '</'+tag+'>\n<'+tag+'>',editor.code,'</'+tag+'>\n</body>\n</html>\n'],{type:'text/html;charset=utf-8'});
+    offer('tone-private.html',file);
+  }
   const roles = ['Ink','Paper','Accent','Secondary','Detail','Neutral'];
   function rgb(hex) { return hex.slice(1).match(/../g).map(x=>parseInt(x,16)); }
   function contrast(a,b) {
@@ -191,7 +207,8 @@
       const section=p.sections.find(s=>s.id===key);
       for (const slide of section.slides) {
         const bg=background(section,slide);
-        for (const slot of slide.exhibit ? [bg] : bg ? [bg,...slide.slots] : slide.slots) {
+        const visible=slide.slots.filter((_,i)=>!slide.exhibit || i!==(slide.exhibit.slot??0));
+        for (const slot of bg ? [bg,...visible] : visible) {
           const opt=slot.options[slot.selected];
           lines.push('- '+slide.title+(slot===bg?' (background)':'')+' — '+(opt?opt.credit+' '+opt.source:'Local upload, verify rights'));
         }
@@ -313,5 +330,5 @@
       sources:[{title:'Fictional example',url:'',note:'Original illustrative identity and coastal artwork. All design choices are proposals.'}]};
     return {brand,title:'A coastal field guide',sections,orders:orders(sections.map(s=>s.id)),order:0};
   }
-  window.Tone={sample,active,background,read,upload:file=>raster(file),save,sheet,brief,requestStory,roles,rgb,contrast,validate};
+  window.Tone={sample,active,background,read,upload:file=>raster(file),save,saveHTML,sheet,brief,requestStory,roles,rgb,contrast,validate};
 })();
