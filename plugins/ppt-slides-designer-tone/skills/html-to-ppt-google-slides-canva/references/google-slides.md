@@ -4,7 +4,7 @@ Choose **Google Slides** in Studio. Both downloads work offline. Confirm the own
 
 ## Convert the PowerPoint deck
 
-1. Check the selected order and download the PPTX. This download preserves editable slide text and uses pictures for gallery plots. Test the optional font settings if the destination substitutes fonts. Studio embeds new picture crops. Review the entire deck before uploading. If editable text is unnecessary, use **Safe Share** in the main toolbar to download a picture-only PowerPoint instead.
+1. Check the selected order and download the PPTX. This download preserves editable slide text and defaults to pictures for gallery plots. **Editable shapes and labels** lets you move individual chart marks. Shape edits do not recalculate values. Re-export from Studio after changing figures. The shapes choice applies only to the PPTX file. Test the optional font settings if the destination substitutes fonts. Studio embeds new picture crops. Review the entire deck before uploading. If editable text is unnecessary, use **Safe Share** in the main toolbar to download a picture-only PowerPoint instead.
 2. In Drive choose **New → File upload**, then open the file with Google Slides. Edit it in Office format, or choose **File → Save as Google Slides** if conversion is available.
 3. Compare fonts, line breaks, crops and contrast with the preview. Copy approved slides to an existing deck as needed. See Google's [upload instructions](https://support.google.com/a/users/answer/10665800) and [Office conversion guidance](https://support.google.com/drive/answer/9406611).
 

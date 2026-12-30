@@ -168,3 +168,15 @@
 !plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/native_masters.py
 !plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/editable.js
 !plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/studio/borders.js
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/native_charts.py
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/native-charts.md
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/local_section.py
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/local-section.md
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/regions.md
+!tests/test_native_charts.py
+!tests/test_local_section.py
+!tests/spread.test.cjs
+!tests/import-lines.test.cjs
+!tests/test_local_paths.py
+!plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/scripts/local_paths.py
+!tests/borders.test.cjs

@@ -8,6 +8,10 @@ Give your AI assistant a website, a brief or the files you already have. **Tone 
 
 ## Start with your sources
 
+**AI fact check** now builds a temporary index of terms from the sources you approve for a section. Choose **Try linked sources** for a fictional walkthrough. Read the definition beside the original passages, compare conflicting records and clarify an ambiguous question before using a quote. The HTML page works offline.
+
+For questions that connect multiple files, **Search across sources** can use a separately installed local SAG2 helper. The HTML download does not contain model weights or a Python runtime. [Learn how the section wiki, source checks and optional search work](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/section-wiki.md).
+
 Choose **Do it for me** to have your assistant research public sources, check claims, select images, write the slides and finish the design. Choose **Review with me** to compare the main ideas and visual choices. You can start with one source. Tell the assistant who will see the deck and what they need to decide. If the message is unclear, ask it to find the strongest takeaway in the data.
 
 > Use $html-to-ppt-google-slides-canva. Do it for me. Use the attached brief and our official website to prepare a presentation for our programme directors. Find the most important result and explain what we should test next.
@@ -38,7 +42,11 @@ Start with **who will see the slides** and **what they need to decide**. Enter t
 
 Choose **Chart or steps → Browse 35 more charts** on a content slide with one or two pictures. Select which picture to replace. Search by name or narrow the gallery by what you need to show. Try a **bullet** for performance against a target, a **waterfall** to explain a change or a **Sankey** to follow a flow. Preview the same figures in a compatible view before applying. [See all formats and required columns](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/charts.md).
 
-PowerPoint exports all 35 gallery plots as editable groups of shapes and labels. To recalculate the plot, change the data in Studio and export it again. Google Slides and Canva imports keep these plots as images and slide text editable. Large bar charts and tables split up to 100 rows across pages. Lines and steps support four series across 60 periods. Scatter and bubble charts take up to 120 points. Keep precise locations private.
+PowerPoint exports all 35 gallery plots as editable groups of shapes and labels. To recalculate the plot, change the data in Studio and export it again. Google Slides and Canva downloads offer a choice of chart pictures or editable shapes. Inspect labels and fine details after import. Both keep the slide text editable. Large bar charts and tables split up to 100 rows across pages. Lines and steps support four series across 60 periods. Scatter and bubble charts take up to 120 points. Keep precise locations private.
+
+The optional [native chart helper](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/native-charts.md) makes a private copy with embedded Excel data for supported chart types. Recipients can inspect those cells. Leave it off for general distribution. The [offline regional map guide](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/regions.md) lists coverage and limits.
+
+For English briefs and pitches, the optional [local section planner](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/local-section.md) ranks the slides in one approved section using a small downloadable model. It preserves your text. Check the decision, facts and omissions before accepting.
 
 For PowerPoint templates, choose a master and preview the theme. Transfer supported placeholder layouts to the PowerPoint New Slide menu. The slides you already designed keep their composition. Use a copy of the original template in PowerPoint to preserve brand artwork and unsupported effects. The Google Slides and Canva downloads offer alternative fonts.
 
@@ -96,7 +104,7 @@ Compare the suggested sentence with its sources. **Replace slide text** requires
 
 **Check more passages on this device** appears after a search if the browser already has an available local AI model. Review one group of up to eight passages, or use **Preview all groups** for 9–128 screened passages. Check the full preview and confirm before starting. The reader compares candidates across groups and flags unresolved comparisons. For larger sets use the group controls and the local figure comparison. No source is pinned and no slide is changed. Use **Compare passages side by side** without a model. Studio never starts a model download.
 
-**Privacy.** The optional E5 file contains every approved passage in the section. Studio blocks its creation if it detects a sensitive field, a link or a suspicious instruction. Screening can miss private information. Save files only to a private drive, avoid sync folders and remove the files after use.
+**Privacy.** The optional E5 and SAG2 searches read the question and every approved passage in the section, including unselected ones. SAG2 also uses labels and locations. The desktop helper receives this information locally after confirmation. In standalone HTML, saving a search request writes it to disk. Keep requests and results private, avoid synced folders and delete the files after use. Studio blocks many sensitive fields, links and suspicious instructions. Screening can miss private information.
 
 **Prepare second opinion** is optional. If the browser model is ready, **Get a second opinion on this device** starts a fresh session. It may be the same model, so review its judgment yourself. If a quote passes local checks, you can preview a separate request asking whether it actually answers the question. The preview includes every pinned passage. Keep it private. Studio sends nothing, calls no paid API and requires no second service. Use an approved offline or free assistant in a fresh conversation only if you can share that material. Once started, this step requires a matching positive response before you can confirm the quote yourself. See [how to check an answer](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/evidence.md#optional-second-opinion).
 

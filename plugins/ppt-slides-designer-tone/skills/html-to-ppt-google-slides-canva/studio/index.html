@@ -24,7 +24,9 @@
   <script defer src="alignment.js"></script>
   <script defer src="events.js"></script>
   <script defer src="answers.js"></script>
+  <script defer src="wiki.js"></script>
   <script defer src="evidence.js"></script>
+  <script defer src="study.js"></script>
   <script defer src="imports.js"></script>
   <script defer src="questions.js"></script>
   <script defer src="assistant.js"></script>
@@ -167,10 +169,17 @@
     <h2 id="canva-title">Take your deck to Canva</h2>
     <p id="canva-privacy">Studio prepares a PowerPoint file on this device. Importing it into Canva sends your slides to Canva. Check you have permission first.</p>
     <ol>
-      <li>Download the PPTX. Gallery charts are pictures in this copy. Review the text and selected images.</li>
+      <li>Download the PPTX. Review the text and selected images.</li>
       <li>In Canva, import the PPTX. Keep your private HTML and JSON on this device.</li>
       <li>Check fonts, spacing and image crops before sharing. Some elements may change or lose editability.</li>
     </ol>
+    <label>Gallery charts in this PPTX
+      <select id="canva-plots">
+        <option value="picture">Pictures · preserve the design</option>
+        <option value="shapes">Editable shapes and labels</option>
+      </select>
+    </label>
+    <p>Shapes can move during import. To change the numbers and recalculate the chart, return to Studio. Both options keep slide text editable.</p>
     <label>Fonts in this copy <select id="canva-fonts"></select></label>
     <p>Optional substitutes use Noto fonts for supported scripts. Check availability and line breaks in Canva.</p>
     <button id="canva-pptx" class="primary">Download PPTX for Canva ↓</button>
@@ -185,10 +194,17 @@
     <h2 id="slides-title">Edit in Google Slides</h2>
     <p id="slides-privacy">Downloads stay local. Uploading a deck or pasting a script sends slide text and pictures to Google. Check permissions first. Keep your HTML and project JSON private.</p>
     <ol>
-      <li>Download the deck. Text stays editable and gallery charts are pictures. Check each slide before uploading it.</li>
+      <li>Download the PPTX and check each slide before uploading it.</li>
       <li>In Google Drive, choose <strong>New → File upload</strong>. Open the file with Google Slides.</li>
       <li>To convert it, choose <strong>File → Save as Google Slides</strong>. Check fonts and crops before sharing.</li>
     </ol>
+    <label>Gallery charts in this PPTX
+      <select id="slides-plots">
+        <option value="picture">Pictures · preserve the design</option>
+        <option value="shapes">Editable shapes and labels</option>
+      </select>
+    </label>
+    <p>Shapes can move during import. To change the numbers and recalculate the chart, return to Studio. Both options keep slide text editable.</p>
     <label>Fonts in this copy <select id="slides-fonts"></select></label>
     <p>Optional substitutes use Noto fonts for supported scripts. Check availability and line breaks in Slides.</p>
     <button id="slides-pptx" class="primary">Download PPTX</button>
@@ -383,6 +399,7 @@
         <div class="research-sample" id="review-sample">
           <p>Try two fictional reports that disagree about attendance.</p>
           <button class="border" id="review-example">Use sample reports</button>
+          <button class="border" id="review-linked-example">Try linked sources</button>
         </div>
         </div>
       </section>
@@ -398,6 +415,12 @@
             <button class="border">What was the budget for May?</button>
           </div>
           <div id="review-questions"></div>
+          <details id="review-wiki" class="source-notes" hidden>
+            <summary id="review-wiki-title">Terms in your sources</summary>
+            <p>Check the original wording below. A shared name or code can refer to different groups or dates.</p>
+            <div id="review-wiki-list"></div>
+            <button id="review-wiki-next" class="border" hidden>Show more terms</button>
+          </details>
           <section id="review-answer" aria-labelledby="review-answer-title" hidden>
             <p id="review-steps"></p>
             <h3 id="review-answer-title" tabindex="-1" aria-describedby="review-answer-text"></h3>
@@ -424,8 +447,22 @@
           <button class="border" id="review-edit-question">Edit my question</button>
         </div>
         <div id="review-empty" hidden>
+          <button class="border" id="review-compare-direct" hidden>Compare passages</button>
           <button class="border" id="review-more">Add missing evidence</button>
         </div>
+        <details id="review-deep" class="source-notes" hidden>
+          <summary>Search across sources <small>Optional · SAG2</small></summary>
+          <p id="review-deep-note"></p>
+          <div class="research-actions">
+            <button id="review-deep-run" class="border">Find connections on this computer</button>
+            <button id="review-deep-cancel" hidden>Dismiss search</button>
+          </div>
+          <label id="review-deep-load" hidden>Open the result file
+            <input id="review-deep-file" type="file" accept=".json,application/json">
+          </label>
+          <p id="review-deep-status" role="status" aria-atomic="true"></p>
+          <div id="review-deep-list"></div>
+        </details>
         <details id="review-selection" hidden>
           <summary>Choose passages for a slide edit or AI review</summary>
           <p id="review-hint">Select the passages to check, including any that disagree. For a manual quote, choose just one.</p>

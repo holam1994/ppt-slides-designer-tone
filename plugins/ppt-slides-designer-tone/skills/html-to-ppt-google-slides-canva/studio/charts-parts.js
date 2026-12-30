@@ -347,14 +347,16 @@
       if(any)g.stroke();
     }
     block(g,4,48,428,284,'#F3F7F7');
-    const {world,regions}=window.ToneBorders;
+    const {world,visibleRegions}=window.ToneBorders;
     for(const shift of regional&&Math.abs(center)>110?[0,Math.sign(center)*360]:[0]){
       const points=poly=>poly.map(([u,v])=>[x(u/100+shift),y(v/100)]);
       g.fillStyle='#CDDADB';g.strokeStyle='#879FA1';g.lineWidth=.62;
       world.forEach(poly=>land(points(poly)));
       if(regional){
         g.strokeStyle='#A1B5B7';g.lineWidth=.75;
-        regions.forEach(poly=>borders(points(poly)));
+        const lon=center-shift;
+        visibleRegions(lon-213/scale,lon+215/scale,mid-142/scale,mid+142/scale,scale)
+          .forEach(poly=>borders(points(poly)));
       }
     }
     return {x:regional?project:x,y,regional};

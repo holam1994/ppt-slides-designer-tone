@@ -950,8 +950,8 @@
         '<a:defRPr sz="'+(heading?3400:2000)+'">'+font+'</a:defRPr></a:lvl1pPr></a:lstStyle><a:p/></p:txBody></p:sp>';
     }).join('');
   }
-  async function buildDeck(p,mode,current) {
-    const flat=mode==='safe',editable=mode==='editable';
+  async function buildDeck(p,mode,current,shapeCopy=false) {
+    const flat=mode==='safe',editable=mode==='editable'||(shapeCopy===true && (mode==='google'||mode==='portable'));
     const files=new Map();
     let types='<Types xmlns="'+base+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>';
     const part=(path,type,content)=>{
@@ -966,7 +966,7 @@
     const mapping='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
     relationships('_rels/',[['officeDocument','ppt/presentation.xml']]);
     // Keep unused layouts, extra template colours and script fonts out of portable files.
-    const template=editable && p.brand.template?window.ToneTheme.validate(p.brand.template):null;
+    const template=mode==='editable' && p.brand.template?window.ToneTheme.validate(p.brand.template):null;
     const masterRels=[];
     const layoutIds=[[],...(template?.layouts || [])].map((boxes,i)=>{
       const file='slideLayout'+(i+1), type=i?'cust':'blank';
@@ -994,7 +994,7 @@
           if (s.kind!=='image') { shapes+=shape(s,nextId(),mode==='google'); continue; }
           if (editable && s.chart) {
             const faces=mark=>window.ToneTheme?.faces(p.brand,mark.bold,mark.lines.join(' '),mark.family);
-            shapes+=window.ToneEditable.group(s,nextId,{emu,esc,shape,fill,faces});
+            shapes+=window.ToneEditable.group(s,nextId,{emu,esc,shape,fill,faces,canva:mode==='portable'});
             continue;
           }
           const blob=await renderPicture(s);
@@ -1022,7 +1022,7 @@
     return true;
   }
   const pptx=(p,current)=>buildDeck(p,'editable',current);
-  const portablePptx=(p,current,target)=>buildDeck(p,target==='slides'?'google':'portable',current);
+  const portablePptx=(p,current,target,shapeCopy=false)=>buildDeck(p,target==='slides'?'google':'portable',current,shapeCopy);
   const safePptx=(p,current)=>buildDeck(p,'safe',current);
   window.ToneExport = {draw,preview,video,frame,pptx,portablePptx,safePptx,layout,regions,paintImage,cover,download,width:W,height:H};
 })();

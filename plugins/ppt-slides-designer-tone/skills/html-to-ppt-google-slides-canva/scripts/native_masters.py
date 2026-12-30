@@ -10,7 +10,11 @@ import posixpath
 import re
 from zipfile import ZipFile, ZIP_DEFLATED
 from lxml import etree as ET
-from PIL import Image
+from PIL import Image, ImageOps
+import sys
+if __name__ == '__main__' and sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from local_paths import local
 
 P = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
 REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -75,6 +79,23 @@ def links(z, name):
     return result
 
 
+def clean_image(raw):
+    # A master can reference hidden artwork. Decode only known still formats,
+    # bound expansion, and encode fresh pixels without EXIF or trailing payloads.
+    allowed = ('PNG', 'JPEG', 'BMP', 'TIFF', 'WEBP', 'GIF')
+    with Image.open(BytesIO(raw), formats=allowed) as pic:
+        check(pic.width*pic.height <= 20000000 and getattr(pic, 'n_frames', 1) == 1,
+              'Use single-frame artwork up to 20 megapixels')
+        fmt = 'JPEG' if pic.format == 'JPEG' else 'PNG'
+        mode = 'RGBA' if 'A' in pic.getbands() or 'transparency' in pic.info else 'RGB'
+        image = ImageOps.exif_transpose(pic).convert(mode)
+        image.info.clear()
+        out = BytesIO()
+        image.save(out, format=fmt, **({'quality': 95, 'subsampling': 0} if fmt=='JPEG' else {}))
+        check(out.tell() <= 32*1024**2, 'Reduce master artwork size')
+        return out.getvalue(), fmt
+
+
 def transfer(deck, template):
     inventory(deck)
     inventory(template, source=True)
@@ -118,12 +139,10 @@ def transfer(deck, template):
         raw = template.read(old)
         if kind == 'image':
             check(old.startswith('ppt/media/'), 'Image outside media folder')
-            with Image.open(BytesIO(raw)) as pic:
-                check(pic.format in ('PNG','JPEG') and pic.width*pic.height <= 20000000
-                      and getattr(pic, 'n_frames', 1) == 1, 'Use single-frame PNG or JPEG artwork')
-                pic.verify()
-            name = 'ppt/media/native'+str(counters[kind])+('.png' if pic.format=='PNG' else '.jpg')
-            mime = 'image/'+pic.format.lower()
+            raw, fmt = clean_image(raw)
+            name = 'ppt/media/native'+str(counters[kind])+('.png' if fmt=='PNG' else '.jpg')
+            mime = 'image/'+fmt.lower()
+            check(sum(len(b) for b in data.values())+len(raw) <= 180*1024**2, 'Master artwork too large')
             data[name] = raw
             copied[old] = (kind, name)
         else:
@@ -193,6 +212,7 @@ def main():
         cli.error('Review template privacy first. Master text, art and image metadata will remain in the copy.')
     check(args.deck.suffix.lower()==args.output.suffix.lower()=='.pptx'
           and args.template.suffix.lower() in ('.potx','.pptx'),'Choose PPTX files or a POTX template')
+    args.deck, args.template, args.output = (local(p) for p in (args.deck,args.template,args.output))
     for path in (args.deck,args.template):
         check(path.is_file() and not path.is_symlink() and path.stat().st_size<=96*1024**2,'Check local input size')
     with ZipFile(args.deck) as deck, ZipFile(args.template) as template:

@@ -254,6 +254,7 @@
     hidePicker();
     $('canva-count').textContent = 'Order '+(project.order+1)+' · '+pages.length+(pages.length===1?' slide':' slides');
     window.ToneTheme.fontMenu(project,'canva');
+    $('canva-plots').value='picture';
     $('canva-status').textContent = '';
     canva.showModal();
     canva.scrollTop = 0;
@@ -265,7 +266,8 @@
     $('canva-close').textContent = 'Cancel';
     status.textContent = 'Preparing your local copy…';
     try {
-      const sent = await output.portablePptx(window.ToneTheme.handoff(window.ToneSlides.snapshot(origin),'canva'), () => canva.open && project === origin);
+      const sent = await output.portablePptx(window.ToneTheme.handoff(window.ToneSlides.snapshot(origin),'canva'),
+        () => canva.open && project === origin,'canva',$('canva-plots').value==='shapes');
       status.textContent = sent ? 'Download requested. Nothing was sent to Canva.' : 'Download cancelled.';
     } catch (e) {
       status.textContent = e.message || 'Check your images and try again.';
@@ -311,6 +313,7 @@
     hidePicker();
     $('slides-count').textContent = 'Order '+(project.order+1)+' · '+pages.length+(pages.length===1?' slide':' slides');
     window.ToneTheme.fontMenu(project,'slides');
+    $('slides-plots').value='picture';
     $('slides-native').open = false;
     $('slides-one').hidden = pages.length===1;
     $('slides-one').textContent = 'Slide '+(index+1)+' script (.txt)';
@@ -335,7 +338,7 @@
     try {
       notify('Preparing your local file…');
       const snapshot = window.ToneTheme.handoff(window.ToneSlides.snapshot(project),'slides');
-      if (pptx) await output.portablePptx(snapshot,undefined,'slides');
+      if (pptx) await output.portablePptx(snapshot,undefined,'slides',$('slides-plots').value==='shapes');
       else await window.ToneSlides.download(snapshot,id==='slides-one' ? index : undefined);
       notify((pptx?'PowerPoint':'Script')+' download requested. Nothing was sent to Google.');
     } catch (e) { notify(e.message || 'Check your images and try again.'); }

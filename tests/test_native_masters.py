@@ -65,7 +65,45 @@ class MasterTests(unittest.TestCase):
         self.source[MASTER]=nm.xml(master)
         data,counts=self.transfer()
         self.assertEqual(counts['image'],1)
-        self.assertEqual(data['ppt/media/native1.png'],buf.getvalue())
+        with Image.open(BytesIO(data['ppt/media/native1.png'])) as img:
+            self.assertEqual((img.size,img.convert('RGB').getpixel((1,1))),((8,8),(255,255,255)))
+
+    def test_flatten_supported_stills_without_metadata(self):
+        for fmt in ('PNG','JPEG','BMP','TIFF','GIF','WEBP'):
+            with self.subTest(fmt=fmt):
+                out=BytesIO()
+                Image.new('RGB',(8,10),'white').save(out,format=fmt)
+                b,kind=nm.clean_image(out.getvalue()+b'PRIVATE TRAILER')
+                self.assertNotIn(b'PRIVATE TRAILER',b)
+                with Image.open(BytesIO(b)) as img:
+                    self.assertEqual(kind,'JPEG' if fmt=='JPEG' else 'PNG')
+                    self.assertEqual(img.size,(8,10))
+                    self.assertFalse(img.getexif())
+
+    def test_reject_animation_and_vector(self):
+        out=BytesIO()
+        Image.new('RGB',(3,3),'white').save(out,format='GIF',save_all=True,
+            append_images=[Image.new('RGB',(3,3),'black')])
+        with self.assertRaisesRegex(ValueError,'single-frame'):
+            nm.clean_image(out.getvalue())
+        with self.assertRaises(OSError):
+            nm.clean_image(b'<svg/>')
+
+    def test_clean_rotated_photo_and_transparent_art(self):
+        out=BytesIO()
+        exif=Image.Exif()
+        exif[274]=6
+        exif[315]='PRIVATE AUTHOR'
+        Image.new('RGB',(5,10),'white').save(out,format='JPEG',exif=exif)
+        b,fmt=nm.clean_image(out.getvalue())
+        self.assertNotIn(b'PRIVATE AUTHOR',b)
+        with Image.open(BytesIO(b)) as img:
+            self.assertEqual(img.size,(10,5))
+        out=BytesIO()
+        Image.new('RGBA',(3,3),(1,2,3,120)).save(out,format='PNG')
+        b,fmt=nm.clean_image(out.getvalue())
+        with Image.open(BytesIO(b)) as img:
+            self.assertEqual(img.getpixel((0,0)),(1,2,3,120))
 
     def test_refuse_broken_families_and_linked_data(self):
         for name,kind in [(MASTER,'theme'),(LAYOUT,'slideMaster'),(MASTER,'slideLayout')]:

@@ -191,6 +191,20 @@ def check(page, work):
     with ZipFile(io.BytesIO(download('#canva-pptx'))) as archive:
         assert archive.read('ppt/slides/slide3.xml').count(b'<p:pic>') == 3
     loc('#canva-close').click()
+    for dlg,trigger in [('canva','#canva'),('slides','#google-slides')]:
+        loc(trigger).click()
+        selector=loc(f'#{dlg}-plots')
+        expect(selector).to_have_value('picture')
+        selector.select_option('shapes')
+        with ZipFile(io.BytesIO(download(f'#{dlg}-pptx'))) as archive:
+            page3=archive.read('ppt/slides/slide3.xml')
+            assert b'<p:grpSp>' in page3 and page3.count(b'<p:pic>') == 2
+            assert not any('embeddings' in s or 'notesSlides' in s for s in archive.namelist())
+            assert b'Template layout' not in b''.join(archive.read(n) for n in archive.namelist() if n.endswith('.xml'))
+        loc(f'#{dlg}-close').click()
+        loc(trigger).click()
+        expect(selector).to_have_value('picture')
+        loc(f'#{dlg}-close').click()
     loc('#next').click()
     expect(loc('#dialog')).to_be_visible()
     page.keyboard.press('Escape')
