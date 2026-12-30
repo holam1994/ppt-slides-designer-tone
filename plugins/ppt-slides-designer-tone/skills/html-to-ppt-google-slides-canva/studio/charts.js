@@ -6,7 +6,7 @@
   function register(def) {
     if (!/^[a-z]+$/.test(def.id)||types.has(def.id)||!families.includes(def.family)||
         !Array.isArray(def.columns)||def.columns.length<2||def.columns.length>5||
-        !(def.min>=1&&def.max>=def.min&&def.max<=20)) throw Error('Check chart definition '+def.id);
+        !(def.min>=1&&def.max>=def.min&&def.max<=120)) throw Error('Check chart definition '+def.id);
     types.set(def.id,Object.freeze(def));
   }
   const get=k=>types.get(k);
@@ -15,12 +15,16 @@
   const shareChart=k=>['pie','doughnut','treemap','sunburst'].includes(k);
   const fields=r=>[r.label,...(Array.isArray(r.value)?r.value:[r.value])];
   const format=rows=>rows.map(r=>r.join(' | ')).join('\n');
+  const widthOK=(spec,n)=>spec.flex?n>=spec.flex&&n<=4:n===spec.columns.length-1;
+  function columns(spec,n) {return spec.flex&&n>1?[spec.columns[0],...'ABCD'.slice(0,n)]:spec.columns;}
   function parse(input,spec) {
+    let width;
     return input.trim().split(/\r?\n/).map((line,i)=>{
       const [label,...rest]=line.split(/[\t|]/).map(s=>s.trim());
-      if (!label || rest.length!==spec.columns.length-1) throw Error('Row '+(i+1)+' needs '+spec.columns.join(' | ')+'.');
+      if (!label || !widthOK(spec,rest.length) || (width && rest.length!==width)) throw Error('Row '+(i+1)+' needs '+spec.columns.join(' | ')+'.');
+      width=rest.length;
       return {label,value:pack(rest.map((v,j)=>{
-        if (!/^-?\d{1,6}(?:\.\d{1,2})?$/.test(v)) throw Error('Row '+(i+1)+' · '+spec.columns[j+1]+' needs a number with up to two decimals.');
+        if (!/^-?\d{1,6}(?:\.\d{1,2})?$/.test(v)) throw Error('Row '+(i+1)+' · '+columns(spec,width)[j+1]+' needs a number with up to two decimals.');
         return Number(v);
       }))};
     });
@@ -32,13 +36,14 @@
       throw Error('Use '+(spec.min===spec.max?spec.min:spec.min+'–'+spec.max)+' row'+(spec.max===1?'':'s')+' for '+spec.label+'.');
     const unit=field(x.unit,10);
     if (['gauge','waffle'].includes(spec.id)&&!rate(unit)) throw Error('Enter a percentage and use % as the unit.');
-    const single=spec.columns.length===2;
+    const labelMax=['sunburst','sankey'].includes(x.kind)?60:18;
+    const width=Array.isArray(x.rows[0]?.value)?x.rows[0].value.length:1;
     const rows=x.rows.map((raw,i)=>{
-      const label=field(raw?.label,18),key=label.normalize('NFKC').toLowerCase();
+      const label=field(raw?.label,labelMax),key=label.normalize('NFKC').toLowerCase();
       if(label.includes('|')||labels.has(key)) throw Error('Give each row a distinct label without |.');
       labels.add(key);
-      const nums=single?[raw.value]:raw.value;
-      if (!Array.isArray(nums)||nums.length!==spec.columns.length-1||
+      const nums=width===1?[raw.value]:raw.value;
+      if (!Array.isArray(nums)||nums.length!==width||!widthOK(spec,width)||
           !nums.every(n=>Number.isFinite(n)&&Math.abs(n)<=999999&&Number(n.toFixed(2))===n))
         throw Error('Check numbers in row '+(i+1)+'. Use '+spec.columns.join(' | ')+'.');
       return {label,value:pack([...nums])};
@@ -52,7 +57,7 @@
     const result={kind:spec.id,basis:x.basis,title:field(x.title,38),unit,source:field(x.source,48),rows};
     if (shareChart(x.kind) && x.whole===true) result.whole=true;
     if (x.focus!==undefined) {
-      result.focus=field(x.focus,18,false);
+      result.focus=field(x.focus,labelMax,false);
       if(result.focus&&!rows.some(r=>r.label===result.focus)) throw Error('Choose an existing label to highlight.');
     }
     return result;
@@ -66,7 +71,7 @@
       opts.push({id,focus,title:title.length<=90?title:'',caption:caption||title});
     };
     const {rows}=x;
-    if(spec.columns.length===2 && ['column','line','step','lollipop','dot','pie','doughnut','treemap','funnel'].includes(x.kind)) {
+    if(!Array.isArray(rows[0].value) && spec.columns.length===2 && ['column','line','step','lollipop','dot','pie','doughnut','treemap','funnel'].includes(x.kind)) {
       const sorted=[...rows].sort((a,b)=>a.value-b.value);
       const low=sorted[0], high=sorted.at(-1);
       if(high.value===low.value) add('equal','','All values are equal at '+fmt(low.value));
@@ -113,13 +118,14 @@
   }
   function describe(data) {
     const spec=get(data.kind);
-    return [spec.label,spec.columns.join(', '),...data.rows.map(r=>fields(r).join(' · '))].join('. ');
+    return [spec.label,columns(spec,fields(data.rows[0]).length-1).join(', '),...data.rows.map(r=>fields(r).join(' · '))].join('. ');
   }
-  function render(spec,rows,unit,focus='',ink='#103F42',accent='#A13E25',scale=2) {
+  function render(spec,rows,unit,focus='',ink='#103F42',accent='#A13E25',scale=2,observe) {
     const canvas=document.createElement('canvas');
     canvas.width=640*scale;canvas.height=380*scale;
-    const g=canvas.getContext('2d');
-    g.scale(scale,scale);
+    const native=canvas.getContext('2d');
+    native.scale(scale,scale);
+    const g=observe?observe(native):native;
     g.fillStyle='#fff';g.fillRect(0,0,640,380);
     const opt={ink,accent,muted:'#66767A',rule:'#CDD6D6',unit,focus,
       fmt:n=>String(Number(Number(n).toFixed(2)))+(rate(unit)?'%':''),

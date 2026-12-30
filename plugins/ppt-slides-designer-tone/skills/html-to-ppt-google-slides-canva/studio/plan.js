@@ -13,7 +13,17 @@
     return {audience:raw.audience,goal:field(raw.goal===undefined?'':raw.goal,140,false),
       ...(raw.who===undefined?{}:{who:field(raw.who,90)})};
   }
-  function exhibit(raw) {
+  const rowLimit=100;
+  function exhibit(raw,slotCount=2) {
+    const data=visualData(raw);
+    if (raw.slot!==undefined) {
+      check(Number.isInteger(raw.slot) && raw.slot>=0 && raw.slot<slotCount,
+        'Choose an existing picture to replace.');
+      data.slot=raw.slot;
+    }
+    return data;
+  }
+  function visualData(raw) {
     const steps=raw?.kind==='steps';
     if (window.ToneCharts?.get(raw?.kind)) {
       check(['Observed','Target','Estimate','Plan'].includes(raw.basis),'Choose what the figures represent.');
@@ -21,8 +31,8 @@
     }
     check(['bars','table','steps'].includes(raw?.kind),'Choose a visual format.');
     check(['Observed','Target','Estimate','Plan'].includes(raw.basis),'Choose what the figures represent.');
-    check(Array.isArray(raw.rows) && raw.rows.length>=2 && raw.rows.length<=(steps?4:5),
-      steps?'Use two to four steps.':'Use two to five rows.');
+    check(Array.isArray(raw.rows) && raw.rows.length>=2 && raw.rows.length<=(steps?4:rowLimit),
+      steps?'Use two to four steps.':'Use 2 to '+rowLimit+' rows.');
     const unit=steps?'':field(raw.unit,10);
     const labels=new Set();
     const rows=raw.rows.map(row=>{
@@ -50,6 +60,32 @@
       if (raw.annotation) result.annotation=field(raw.annotation,44);
     }
     return result;
+  }
+  // A single data edit controls every continuation. Keep the complete rows in
+  // the project and split only for viewing, presenting and exporting.
+  function paginate(slide) {
+    const x=slide.exhibit;
+    const limit=x?.kind==='bars'?7:x?.kind==='table'?10:0;
+    if (!limit || x.rows.length<=limit) return [slide];
+    const count=x.rows.length, pages=Math.ceil(count/limit);
+    const peak=Math.max(...x.rows.map(r=>r.value));
+    // Balance the last page rather than leaving one entry on a slide alone.
+    return Array.from({length:pages},(_,i)=>{
+      const rows=x.rows.slice(Math.ceil(i*count/pages),Math.ceil((i+1)*count/pages));
+      const exhibit={...x,rows,page:i+1,pages,peak};
+      if (x.focus && !rows.some(r=>r.label===x.focus)) {
+        delete exhibit.focus;
+        delete exhibit.annotation;
+      }
+      return {...slide,exhibit};
+    });
+  }
+  function frames(section) {
+    let folio=0;
+    return section.slides.flatMap(slide=>paginate(slide).map((_,i)=>({slide,section,part:i,folio:++folio})));
+  }
+  function view({slide,part,folio}) {
+    return {...paginate(slide)[part],folio};
   }
   // A question can reorder suggestions. Its text is private and never copied
   // to the slide. Captions come only from validated, visible row values.
@@ -87,6 +123,8 @@
     });
     rows.forEach((r,i)=>{
       add('row-'+i,r.label,r.label+' · '+fmt(r.value));
+      // Keep every row available without producing thousands of comparisons.
+      if (rows.length>10) return;
       rows.forEach((b,j)=>{
         if (i===j || r.value===b.value) return;
         const delta=Math.abs(scaled(r)-scaled(b))/100;
@@ -123,7 +161,7 @@
     return copy.normalize('NFKC').split(/[.!?。！？\n]/u).some(sentence=>{
       const text=sentence.replace(/\b(?:did not|didn't|does not|doesn't|cannot|can't|could not|may|might|could)\s+(?:have\s+)?(?:caus(?:e|ed)|drive|lead to|result in)\b/gi,'')
         .replace(/(?:並未|并未|沒有|没有|未必|可能|不一定)(?:導致|导致|造成|帶來|带来)/gu,'');
-      return /\b(?:caus(?:e[ds]|ing)|drove|driven by|led to|resulted in|thanks to|due to|because of|boosted|triggered|attributable to)\b|導致|导致|造成|帶來|带来|歸功於|归功于|使得/iu.test(text);
+      return window.ToneStory?.extraCause?.(text)||/\b(?:caus(?:e[ds]|ing)|drove|driven by|led to|resulted in|thanks to|due to|because of|boosted|triggered|attributable to)\b|導致|导致|造成|帶來|带来|歸功於|归功于|使得/iu.test(text);
     });
   }
   function factualHeadline(x,choice) {
@@ -164,6 +202,8 @@
     if (x.kind==='steps') return {summary:[x.rows.length+' steps in the supplied order.'],issues};
     if (suggestsCause(x,copy))
       issues.push('What evidence rules out other explanations? These figures alone cannot show what caused the result.');
+    if(x.basis==='Observed' && (window.ToneStory?.forecast?.(x.title) || /\b(target|goal|aim|forecast|estimate|projection)\b|目標|目标|預計|预计/i.test(x.title)))
+      issues.push('The heading suggests a target or estimate. Check the Observed label.');
     const spec=window.ToneCharts?.get(x.kind);
     if(spec) {
       summary.push(spec.label+' · '+x.rows.length+' rows · '+x.unit);
@@ -174,12 +214,10 @@
     const pct=isRate(x.unit), fraction=pct && !/^pp$/i.test(x.unit);
     const groups=rows.filter(r=>r.value===max);
     const gap=Number((max-min).toFixed(2));
-    summary.push((groups.length>1?'Joint high · ':'Highest · ')+groups.map(r=>r.label).join(', ')+' ('+max+' '+x.unit+').');
+    summary.push((groups.length>1?'Joint high · ':'Highest · ')+(groups.length>5?groups.length+' entries':groups.map(r=>r.label).join(', '))+' ('+max+' '+x.unit+').');
     summary.push('Highest to lowest · '+gap+' '+(pct?'percentage points':x.unit)+'.');
     if (fraction && max>100) issues.push('Confirm whether a percentage over 100 is appropriate for this metric.');
     if (!/\d/.test(x.source)) issues.push('Include the reporting period in the source when relevant.');
-    if (x.basis==='Observed' && /\b(target|goal|aim|forecast|estimate|projection)\b|目標|目标|預計|预计/i.test(x.title))
-      issues.push('The heading suggests a target or estimate. Check the Observed label.');
     if (fraction) {
       const claims=Array.from(copy.matchAll(/(\d+(?:\.\d+)?)\s*[%％]/g),m=>Number(m[1]));
       if (claims.some(n=>!values.includes(n))) issues.push('A percentage in the slide text differs from the listed values. Check its calculation and base.');
@@ -195,8 +233,10 @@
     ['Evidence',/\d|[%％]|\b(result\w*|outcome\w*|evidence|performance|cost|revenue|data)\b|結果|结果|數據|数据/i]
   ];
   function role(slide) {
-    if (slide.exhibit) return slide.exhibit.kind==='steps'?'Process':'Evidence';
+    if (slide.exhibit) return slide.exhibit.kind==='steps'||['Target','Estimate','Plan'].includes(slide.exhibit.basis)?'Process':'Evidence';
     for (const text of [slide.title,slide.body]) {
+      const cue=window.ToneStory?.planCue?.(text||'');
+      if(cue)return cue;
       const match=patterns.find(([,p])=>p.test(text||''));
       if (match) return match[0];
     }
@@ -244,7 +284,7 @@
   function transitions(frames) {
     return frames.slice(1).map((b,i)=>{
       const a=frames[i];
-      const direction=/Target|Estimate|目標|目标|預計|预计|\b(aim|forecast|target|estimate)\b/i.test([b.role,b.title,b.body,b.exhibit?.basis].join(' '))
+      const direction=window.ToneStory?.forecast?.([b.title,b.body].join(' '))||/Target|Estimate|目標|目标|預計|预计|\b(aim|forecast|target|estimate)\b/i.test([b.role,b.title,b.body,b.exhibit?.basis].join(' '))
         ? 'Cut to the labelled projection. Hold values still and keep the qualification visible.'
         : b.exhibit?.kind==='table'
           ? 'Keep the row labels in view. Pause on the exact figures before moving on.'
@@ -262,5 +302,5 @@
       return {start:a.title,end:b.title,direction};
     });
   }
-  window.TonePlan={strategy,exhibit,parseRows,findings,outline,recommend,transitions,role,messages,checkBrief,checkHeadline,isRate,suggestsCause,factualHeadline};
+  window.TonePlan={strategy,exhibit,rowLimit,paginate,frames,view,parseRows,findings,outline,recommend,transitions,role,messages,checkBrief,checkHeadline,isRate,suggestsCause,factualHeadline};
 })();

@@ -4,7 +4,7 @@
   const roles = ['Opening','Context','Step','Evidence','Outcome','Takeaway'];
   const limit = 8;
   // Match complete quantities before comparing captions or choosing a callout.
-  const numbers = text => text.match(/(?:(?:\b(?:at least|at most|more than|less than|fewer than|under|over|above|below|up to|about|roughly|nearly|around|approximately)|不少於|大約|超過|約|低於|高於|[<>]=?|[≥≤≈~])\s*)?(?:[+\-−±]?\s*(?:(?:HK|US|CA|AU|SG)?\p{Sc}|HKD|USD|CNY|EUR)?|(?:HK|US)?\p{Sc}[+\-−])\s*\p{Nd}+(?:[.,，．:/–-]\p{Nd}+)*(?:\s?(?:million|billion|thousand|[KMB])\b|\s?[萬万億亿])?(?:\s?(?:[%％‰倍×]|(?:x|days?|weeks?|months?|years?|hours?|minutes?|seconds?|visitors?|places?|people|users?|orders?|customers?|units?|points?|percentage points?|pp|HKD|USD|CNY|EUR)\b|個月|年|月|日|天|小時|分鐘|人))?/giu)?.map(v=>v.trim()) || [];
+  const numbers = text => digitText(text).match(/(?:(?:\b(?:at least|at most|more than|less than|fewer than|under|over|above|below|up to|about|roughly|nearly|around|approximately)|不少於|大約|超過|約|低於|高於|[<>]=?|[≥≤≈~])\s*)?(?:[+\-−±]?\s*(?:(?:HK|US|CA|AU|SG)?\p{Sc}|HKD|USD|CNY|EUR)?|(?:HK|US)?\p{Sc}[+\-−])\s*\p{Nd}+(?:[.,，．:/–-]\p{Nd}+)*(?:\s?(?:millions?|billions?|thousands?|lakhs?|crores?|[KMB])\b|\s?(?:millones|millón|milliers?|milliards?|mille|milhões|milhão|mil|millionen|milliarden?|tausend|miljoen|duizend|миллион(?:ов|а)?|тысяч(?:и|а)?|مليون|ملايين|ألف|آلاف|ہزار|لاکھ|करोड़|लाख|हज़ार|हजार|কোটি|লাখ|হাজার|లక్షలు|వేలు|juta|ribu|triệu|nghìn|milioni|elfu|dubu|milyon|bin)(?![\p{L}\p{M}])|\s?[萬万億亿千兆])?(?:\s?(?:[%％‰倍×]|(?:x|days?|weeks?|months?|years?|hours?|minutes?|seconds?|visitors?|places?|people|users?|orders?|customers?|units?|points?|percentage points?|pp|HKD|USD|CNY|EUR)\b|個月|年|月|日|天|小時|分鐘|人))?/giu)?.map(v=>v.trim()) || [];
   function highlight(scene) {
     const text=scene.title+' '+scene.body;
     if (hypothesis.test(text) || unknown.test(text) || proposed.test(text) || optional.test(text)) return '';
@@ -32,12 +32,51 @@
       return {slideId:s.slideId, role:s.role, title:word(s.title,90), body:word(s.body??'',320,true), seconds:s.seconds};
     });
   }
-  const decision = /\b(approve|approval|authorize|decision|request|recommend(?:ation)?s?|next steps?|the ask|takeaway|sign.off|call to action)\b|批准|核准|決策|决策|下一步|建議|建议|結論|结论/iu;
-  const hypothesis = /\b(target(?!\s+(?:audience|market|segment|group))|goal|could|would|may(?=\s+(?:be|reach|rise|fall|increase|decrease|grow|lead|reduce|improve|generate|save|cost|result|help|change|fill))|might|aim|expect\w*|projection|projected|forecast\w*|estimate[ds]?|hypothes\w+|potential|intend\w*|hope)\b|目標|目标|預計|预计|有望|可能|預測|预测/iu;
-  const issue = /\b(problem|barrier|challenge|gap|pain|risk|friction|cost of|why|missed|obstacle)\b|痛點|痛点|挑戰|挑战|問題|问题|背景/iu;
-  const proposal = /\b(plan|proposal|propose|approach|solution|pilot|test|trial|strategy|launch|step|offer|introduce|design|build|try|send|rollout)\b|策略|計劃|计划|試行|试行|方案|做法|步驟|步骤/iu;
-  const evidence = /\b(observed|actual|research|data|evidence|baseline|survey|measured|last (?:month|week|year|quarter)|interviews?)\b|數據|数据|調查|调查|上月|實際|实际/iu;
-  const result = /\b(result|outcome|impact|benefit|saved|increased|decreased|improved|reduced|grew|fell)\b|成效|成果|結果|结果|提升|下降/iu;
+  // Short, bounded vocabulary for editing prompts. A matched cue can request
+  // review, never establish truth, infer a language or authorize a slide.
+  // Columns: decision, forecast, issue, plan, evidence, outcome, unknown,
+  // negative, cause, condition. No dynamic regular expressions from slide text.
+  const vocabulary=[
+    ['aprobar|apruebe|decisión','objetivo|pronóstico|previsión','problema|riesgo','propuesta|prueba piloto','datos|encuesta','resultado|aumentó','incierto|sin confirmar','no|nunca|sin','provocó|debido a|causó','solo si|sólo si'],
+    ['approuver|approuvez|décision','objectif|prévision','problème|risque','proposition|projet pilote','données|enquête','résultat|hausse','incertain|non confirmé','pas|jamais|sans','a causé|a entraîné|en raison de','seulement si'],
+    ['genehmigen|entscheidung','ziel|prognose','risiko|hindernis','vorschlag|pilotprojekt','daten|umfrage','ergebnis|anstieg','unklar|ungewiss','nicht|kein|keine','verursachte|führte zu|aufgrund','nur wenn'],
+    ['goedkeuren|besluit','doel|prognose','probleem|risico','voorstel|proef','gegevens|enquête','uitkomst|resultaat','onzeker|onbekend','niet|geen|nooit','veroorzaakte|leidde tot|dankzij','alleen als'],
+    ['aprovar|aprove|decisão','meta|previsão','problema|risco','proposta|projeto piloto','dados|pesquisa','resultado|aumento','incerto|não confirmado','não|sem|nunca','causou|devido a|provocou','somente se'],
+    ['утвердить|решение','цель|прогноз','проблема|риск','предложение|пилот','данные|опрос','результат|выросли','неизвестно|неясно','не|нет|без','вызвало|вызвал|привело к|из-за','только если'],
+    ['اعتماد|الموافقة|قرار','الهدف|هدف|توقعات','المشكلة|مشكلة|خطر','الخطة|اقتراح','البيانات|بيانات|استطلاع','نتيجة|النتائج','غير مؤكد|مجهول','لم|لن|لا|ليس','بسبب|أدى إلى|تسبب في','فقط إذا'],
+    ['मंजूरी|स्वीकृति|निर्णय','लक्ष्य|पूर्वानुमान','समस्या|जोखिम','योजना|प्रस्ताव','आंकड़े|आँकड़े|सर्वेक्षण','परिणाम|वृद्धि','अनिश्चित|अज्ञात','नहीं|बिना','के कारण|की वजह से','केवल तभी'],
+    ['manzoori|manzuri|approve karo','lakshya|andaza','samasya|dikkat','yojana|plan karo','aankde|aankade','natija|nateeja','pata nahi','nahi|nahin','ki wajah se|ke kaaran','sirf agar'],
+    ['অনুমোদন|সিদ্ধান্ত','লক্ষ্য|পূর্বাভাস','সমস্যা|ঝুঁকি','পরিকল্পনা|প্রস্তাব','তথ্য|জরিপ','ফলাফল|বৃদ্ধি','অনিশ্চিত|অজানা','না|নেই','কারণে|ফলে','শুধুমাত্র যদি'],
+    ['منظوری|فیصلہ','ہدف|پیش گوئی','مسئلہ|خطرہ','منصوبہ|تجویز','اعداد و شمار|سروے','نتیجہ|اضافہ','نامعلوم|غیر یقینی','نہیں|بغیر','کی وجہ سے|کے باعث','صرف اگر'],
+    ['मंजुरी|निर्णय','ध्येय|अंदाज|उद्दिष्ट','समस्या|धोका','योजना|प्रस्ताव','माहिती|सर्वेक्षण','निकाल|वाढ','अज्ञात|अनिश्चित','नाही|नसलेले','यामुळे|च्या मुळे','फक्त जर'],
+    ['ఆమోదం|నిర్ణయం','లక్ష్యం|అంచనా','సమస్య|ప్రమాదం','ప్రణాళిక|ప్రతిపాదన','డేటా|సర్వే','ఫలితం|పెరుగుదల','తెలియదు|అనిశ్చితం','లేదు|కాదు','కారణంగా|వల్ల','అయితే మాత్రమే'],
+    ['setujui|keputusan','sasaran|perkiraan','masalah|risiko','rencana|usulan','survei|bukti','hasil|meningkat','belum pasti','tidak|belum|tanpa','menyebabkan|karena','hanya jika'],
+    ['phê duyệt|quyết định','mục tiêu|dự báo','vấn đề|rủi ro','kế hoạch|đề xuất','dữ liệu|khảo sát','kết quả|tăng','chưa rõ','không|chưa','dẫn đến|do đó|gây ra','chỉ khi'],
+    ['idhinisha|uamuzi','lengo|utabiri','tatizo|hatari','mpango|pendekezo','takwimu|utafiti','matokeo|ongezeko','haijulikani','bila|hakuna','ilisababisha|kutokana na','ikiwa tu'],
+    ['amincewa|shawara','manufa|hasashe','matsala|haɗari','tsari|shiri','bayanai|bincike','sakamako|ƙaruwa','ba a sani ba','babu|bai|ba a','ya haifar da|saboda','sai idan'],
+    ['mek we approve|make we approve','wetin we dey aim|we fit reach','wahala|wetin spoil','wetin we go do','wetin we see','e don rise','we never sure','no be|no get','na im make|na wetin cause','only if'],
+    ['onay|karar','hedef|tahmin','sorun|risk','öneri|pilot çalışma','veriler|anket','sonuç|artış','belirsiz','değil|yok','neden oldu|yol açtı','yalnızca eğer'],
+    ['authorise|sanction the proposal','projected target','key constraint','pilot scheme','figures observed','actual outcome','yet to be confirmed','did not','on account of','subject to approval']
+  ];
+  const east=['承認|意思決定|決裁|決定|决定','予測|見込み|見通し|目標値|預估|预估','課題|リスク|風險|风险','試験導入|計画|提案|試辦|试点','データ|実績|調査|調研|调研','実現|増加|減少|增长|增長','未確認|不明|尚未確定|尚未确定|未知','なかった|しない|未能|並未|并未','原因で|引き起こした|招いた|帶來|带来|歸功於|归功于','場合のみ|只有|僅當|仅当'];
+  const cueTests=east.map((terms,i)=>{
+    const tokens=[...new Set(vocabulary.flatMap(v=>v[i].split('|')))].sort((a,b)=>b.length-a.length);
+    return new RegExp('(?:'+terms+')|(?:^|[^\\p{L}\\p{M}])(?:'+tokens.join('|')+')(?![\\p{L}\\p{M}])','iu');
+  });
+  const cue=(index,s)=>cueTests[index].test(s.normalize('NFKC').replace(/\s+/g,' '));
+  const include=(test,index)=>({test:s=>test.test(s)||cue(index,s)});
+  function digitText(text) {
+    return text.normalize('NFKC').replace(/[٠-٩۰-۹०-९০-৯౦-౯]/gu,ch=>{
+      const code=ch.codePointAt(0);
+      return String(code-[0xC66,0x9E6,0x966,0x6F0,0x660].find(base=>code>=base));
+    }).replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%');
+  }
+  const decision =include(/\b(approve|approval|authorize|decision|request|recommend(?:ation)?s?|next steps?|the ask|takeaway|sign.off|call to action)\b|批准|核准|決策|决策|下一步|建議|建议|結論|结论/iu,0);
+  const hypothesis =include(/\b(target(?!\s+(?:audience|market|segment|group))|goal|could|would|may(?=\s+(?:be|reach|rise|fall|increase|decrease|grow|lead|reduce|improve|generate|save|cost|result|help|change|fill))|might|aim|expect\w*|projection|projected|forecast\w*|estimate[ds]?|hypothes\w+|potential|intend\w*|hope)\b|目標|目标|預計|预计|有望|可能|預測|预测/iu,1);
+  const issue =include(/\b(problem|barrier|challenge|gap|pain|risk|friction|cost of|why|missed|obstacle)\b|痛點|痛点|挑戰|挑战|問題|问题|背景/iu,2);
+  const proposal =include(/\b(plan|proposal|propose|approach|solution|pilot|test|trial|strategy|launch|step|offer|introduce|design|build|try|send|rollout)\b|策略|計劃|计划|試行|试行|方案|做法|步驟|步骤/iu,3);
+  const evidence =include(/\b(observed|actual|research|data|evidence|baseline|survey|measured|last (?:month|week|year|quarter)|interviews?)\b|數據|数据|調查|调查|上月|實際|实际/iu,4);
+  const result =include(/\b(result|outcome|impact|benefit|saved|increased|decreased|improved|reduced|grew|fell)\b|成效|成果|結果|结果|提升|下降/iu,5);
   function classify(title,body,last) {
     const text=title+' '+body;
     if (decision.test(text)) return 'Takeaway';
@@ -187,23 +226,24 @@
     return section.storyboard == null ? generate(section) : summarize(validate(section,section.storyboard));
   }
   // These cues ask for a human comparison. They never rewrite text or grant approval.
-  const unknown=/\b(?:unknown|unclear|uncertain|unverified|inconclusive|pending|unreported|unconfirmed|unproven|unavailable|not yet known|no data|cannot tell)\b|未知|未明|未確定|未确定|尚無|尚无|未證實|未证实/iu;
-  const proposed=/\b(?:propos(?:e[ds]?|al)|plan(?:ned|s)? to|recommended|suggest(?:ed|s)?)\b|擬議|拟议|提議|提议|計劃|计划|建議|建议/iu;
-  const condition=/\b(?:only if|only when|unless|at least|at most|provided that|subject to)\b|除非|只有|至少|至多|方可/iu;
+  const unknown=include(/\b(?:unknown|unclear|uncertain|unverified|inconclusive|pending|unreported|unconfirmed|unproven|unavailable|not yet known|no data|cannot tell)\b|未知|未明|未確定|未确定|尚無|尚无|未證實|未证实/iu,6);
+  const proposed=include(/\b(?:propos(?:e[ds]?|al)|plan(?:ned|s)? to|recommended|suggest(?:ed|s)?)\b|擬議|拟议|提議|提议|計劃|计划|建議|建议/iu,3);
+  const condition=include(/\b(?:only if|only when|unless|at least|at most|provided that|subject to)\b|除非|只有|至少|至多|方可/iu,9);
   const optional=/\b(?:optional|discretionary|may (?:reorder|choose|request|opt|renew|decide|consider))\b|可選|可选|可自行/iu;
-  const cause=/\b(?:caus(?:e[ds]?|ing)|drove|driven by|led to|resulted in|thanks to|as a result of|because of)\b|導致|导致|造成|歸因於|归因于/iu;
-  const normal=s=>s.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
+  const cause=include(/\b(?:caus(?:e[ds]?|ing)|drove|driven by|led to|resulted in|thanks to|as a result of|because of)\b|導致|导致|造成|歸因於|归因于/iu,8);
+  const normal=s=>digitText(s).replace(/\s+/g,' ').trim().toLowerCase();
   const digits=s=>normal(s).replace(/(\d),(?=\d{3}\b)/g,'$1').match(/\d+(?:\.\d+)?/g)||[];
   function ratios(s) {
     const text=normal(s).replace(/(\d),(?=\d{3}\b)/g,'$1');
     const pairs=[];
-    for(const m of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:out of|of|per|\/)\s*(\d+(?:\.\d+)?)/gu))
+    for(const m of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:out of|of|per|de|sur|von|van|из|من|dari|trên|kati ya|\/)\s*(\d+(?:\.\d+)?)/gu))
       pairs.push([m[1],m[2]]);
     // In Chinese the total usually precedes the subset.
-    for(const m of text.matchAll(/(\d+)\s*[人個个件筆笔名]?\s*(?:之中有|中有|其中有)\s*(\d+)/gu))
+    for(const m of text.matchAll(/(\d+)\s*[人個个件筆笔名]?\s*(?:之中有|中有|其中有|のうち|में से|এর মধ্যে|میں سے)\s*(\d+)/gu))
       pairs.push([m[2],m[1]]);
     return pairs;
   }
+  const negativeClaim=s=>cue(7,s)||/\b(?:not|never|cannot)\b|沒有|没有|並非|并非/iu.test(s);
   function periods(s) {
     const months=/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may(?!\s+(?:reorder|choose|request|opt|renew|decide|consider|be|have|reach|rise|fall|change|increase|decrease|grow|lead|reduce|improve|generate|save|cost|result|help|fill))|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gu;
     const windows=/\b(?:day|week|month|year|quarter) \d+\b|\b(?:last|this|next) (?:day|week|month|year|quarter)\b|\bq[1-4]\b|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|thirty)[ -]?(?:am|pm|days?|weeks?|months?|years?|hours?|minutes?|seconds?)\b|(?:[一二三四五六七八九十兩两\d]+(?:個月|个月|月|年|天|日|週|周|小時|小时)|上月|本月|去年|今年)/gu;
@@ -235,7 +275,7 @@
       notes.push(label+' may turn a proposal into an observed result. Verify the status.');
     if((condition.test(source) && !condition.test(text)) || (optional.test(source) && !optional.test(text)))
       notes.push(label+' may omit a condition. Check thresholds and whether the action is optional.');
-    if(cause.test(text) && !cause.test(source))
+    if(cause.test(text) && (!cause.test(source)||negativeClaim(source)!==negativeClaim(text)))
       notes.push(label+' introduces causal wording. Verify that the source supports the explanation.');
   }
   function warnings(section,scenes) {
@@ -248,7 +288,7 @@
       if(!slide) {notes.push('Scene '+(i+1)+' has no source.');continue;}
       const original=slide.title+' '+slide.body, text=scene.title+' '+scene.body;
       const label='Scene '+(i+1);
-      const negative=/\b(?:no|not|never|nothing|cannot|without|neither|nor)\b|n['’]t\b|沒有|没有|無法|无法|不可|不會|不会|並非|并非|禁止/iu;
+      const negative=include(/\b(?:no|not|never|nothing|cannot|without|neither|nor)\b|n['’]t\b|沒有|没有|無法|无法|不可|不會|不会|並非|并非|禁止/iu,7);
       if(negative.test(text)!==negative.test(original))
         notes.push(label+' may have changed a negation. Check whether the meaning was reversed.');
       if(/(?:\b(?:https?|file|data|javascript):|www\.|\]\(|<\/?[a-z][^>]*>)/iu.test(text))
@@ -285,7 +325,15 @@
       notes.push('This draft is at the eight-scene limit. Review the source for missing details.');
     return [...new Set(notes)];
   }
-  const api={generate,pitch,validate,plan,warnings,highlight,retime,request,readResponse,classify,revision};
+  const forecast=text=>hypothesis.test(text||'');
+  function planCue(text){
+    if(cue(0,text))return 'Decision';
+    if(cue(2,text))return 'Question';
+    if(forecast(text)||cue(3,text))return 'Process';
+    if(cue(4,text)||cue(5,text))return 'Evidence';
+    return '';
+  }
+  const api={planCue,forecast,extraCause:s=>cue(8,s)&&!negativeClaim(s),generate,pitch,validate,plan,warnings,highlight,retime,request,readResponse,classify,revision};
   if (typeof module!=='undefined' && module.exports) module.exports=api;
   if (typeof window!=='undefined') window.ToneStory=api;
 })();

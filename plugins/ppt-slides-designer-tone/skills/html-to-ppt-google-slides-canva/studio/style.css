@@ -32,6 +32,14 @@ button:enabled:active { transform: scale(.98) }
 .bar, .actions, .toolbar, .intro, nav, #styles, .wordmark { display:flex; align-items:center; gap:8px }
 .bar, .toolbar, .intro { justify-content:space-between }
 .bar { background:white; padding:14px clamp(14px,3vw,60px); border-bottom:1px solid var(--line); gap:16px }
+.bar .actions { flex-wrap:wrap; justify-content:end }
+[data-tone-deck] .bar { flex-wrap:wrap }
+[data-tone-deck] .bar .actions { min-width:0 }
+@media (max-width:480px) {
+  [data-tone-deck] .bar .actions { width:100%; justify-content:space-between }
+  [data-tone-deck] .bar button { padding-inline:4px }
+  [data-tone-deck] .wordmark { display:none }
+}
 .wordmark { font:bold 27px/1 Georgia,serif; letter-spacing:-1px; gap:12px }
 .wordmark span {
   display:block; width:25px; height:26px; border-radius:3px;

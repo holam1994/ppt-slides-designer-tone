@@ -103,6 +103,47 @@ def artwork(raw, logo=False):
     return result
 
 
+def template_fields(raw):
+    """A chosen theme and its reusable placeholder geometry. No source XML."""
+    template = record(raw)
+    if template.get("han") not in ("Hant", "Hans"):
+        raise PlanError("Choose Hant or Hans for Han text")
+    result = {"han": template["han"], "extraColors": {}, "fonts": [], "layouts": []}
+    roles = "dk2 lt2 accent2 accent3 accent4 accent5 accent6 hlink folHlink".split()
+    for key, value in record(template.get("extraColors")).items():
+        if key not in roles or type(value) is not str or not re.fullmatch(r"#[a-fA-F0-9]{6}", value):
+            raise PlanError("Expected a theme color role and six-digit hex color")
+        result["extraColors"][key] = value.upper()
+    scripts = set()
+    for entry in items(template.get("fonts"), 0, 128):
+        script = record(entry).get("script")
+        if (type(script) is not str or not re.fullmatch(r"[A-Z][a-z]{3}|ea|cs", script)
+                or script in scripts or not ("heading" in entry or "paragraph" in entry)):
+            raise PlanError("Expected one pair of font names per script")
+        scripts.add(script)
+        pair = {"script": script}
+        for key in ("heading", "paragraph"):
+            if key in entry:
+                name = text(entry[key], 45)
+                if (not any(c.isalpha() for c in name) or name != entry[key]
+                        or any(c not in " .-" and unicodedata.category(c)[0] not in "LMN" for c in name)):
+                    raise PlanError("Invalid theme font")
+                pair[key] = name
+        result["fonts"].append(pair)
+    types = "title ctrTitle subTitle body obj pic chart tbl dgm media".split()
+    for layout in items(template.get("layouts"), 0, 128):
+        slots = []
+        for box in items(layout, 1, 32):
+            if record(box).get("type") not in types:
+                raise PlanError("Unsupported layout placeholder")
+            x, y = number(box.get("x"), 0, 99999), number(box.get("y"), 0, 99999)
+            slots.append({"type": box["type"], "x": x, "y": y,
+                          "w": number(box.get("w"), 1, 100000 - x),
+                          "h": number(box.get("h"), 1, 100000 - y)})
+        result["layouts"].append(slots)
+    return result
+
+
 def brand_fields(raw):
     brand = record(raw)
     result = {field: text(brand.get(field), limit)
@@ -110,6 +151,8 @@ def brand_fields(raw):
     for field, limit in (("headline", 100), ("heading", 45), ("paragraph", 45)):
         if field in brand:
             result[field] = text(brand[field], limit)
+    if "template" in brand:
+        result["template"] = template_fields(brand["template"])
     result["colors"] = []
     for color in items(brand.get("colors"), 3, 6):
         if type(color) is not str or not re.fullmatch(r"#[a-fA-F0-9]{6}", color):
@@ -170,50 +213,61 @@ CHARTS = {
     "candlestick": (2, 12, 4),
     "fan": (2, 12, 3),
     "gantt": (1, 8, 2),
-    "line": (2, 12, 1),
-    "panel": (2, 10, 3),
-    "step": (2, 12, 1),
+    "line": (2, 60, 1),
+    "panel": (2, 60, 3),
+    "step": (2, 60, 1),
     "doughnut": (2, 6, 1),
     "mekko": (2, 5, 2),
     "pie": (2, 6, 1),
-    "stacked": (2, 8, 3),
-    "sunburst": (2, 7, 1),
+    "stacked": (2, 60, 3),
+    "sunburst": (2, 16, 1),
     "treemap": (2, 6, 1),
     "waffle": (1, 1, 1),
     "diverging": (1, 7, 4),
     "histogram": (2, 10, 3),
     "pyramid": (2, 10, 2),
-    "bubble": (2, 20, 3),
-    "scatter": (2, 20, 2),
+    "bubble": (2, 120, 3),
+    "scatter": (2, 120, 2),
     "surface": (2, 6, 4),
     "funnel": (2, 6, 1),
-    "sankey": (2, 7, 1),
-    "map": (1, 6, 3),
+    "sankey": (2, 16, 1),
+    "map": (1, 24, 3),
 }
 
 
 def chart_fields(data, kind, basis):
     minimum, maximum, count = CHARTS[kind]
+    label_limit = 60 if kind in ("sankey", "sunburst") else 18
+    flex_min = {"line": 1, "step": 1, "panel": 2, "stacked": 2}.get(kind)
     rows, labels, paths, series = [], set(), set(), []
     unit = single_line(data.get("unit"), 10)
     rate = unit.lower() in ("%", "％", "percent", "pct", "percentage", "百分比")
     if kind in ("gauge", "waffle") and not rate:
         raise PlanError("Gauge and waffle need percentages")
     for row in items(data.get("rows"), minimum, maximum):
-        label = single_line(record(row).get("label"), 18)
+        label = single_line(record(row).get("label"), label_limit)
         key = unicodedata.normalize("NFKC", label).lower()
         if key in labels or "|" in label:
             raise PlanError("Use unique labels without separators")
         labels.add(key)
         v = row.get("value")
+        if flex_min and not rows:
+            count = len(v) if isinstance(v, list) else 1
+            if not flex_min <= count <= 4:
+                raise PlanError("Check the number of series")
         values = [v] if count == 1 else items(v, count, count)
         if any(type(n) not in (int, float) or not -999999 <= n <= 999999 or
                not math.isfinite(n) or round(n, 2) != n for n in values):
             raise PlanError("Check numeric chart fields and decimal places")
         if kind in ("sunburst", "sankey"):
             path = tuple(part.strip() for part in key.split(">"))
-            if label.count(">") != 1 or len(path) != 2 or not all(path) or path in paths or values[0] <= 0:
-                raise PlanError("Use distinct A > B paths and positive amounts")
+            if (not 2 <= len(path) <= 4 or not all(path) or path in paths or values[0] <= 0
+                    or any(len(part) > 18 for part in path)):
+                raise PlanError("Use distinct positive paths of two to four names")
+            if kind == "sankey" and any(len(p) != len(path) for p in paths):
+                raise PlanError("Match the number of stages in every flow")
+            if any(path[:len(p)] == p or p[:len(path)] == path for p in paths):
+                raise PlanError("Enter leaf amounts only")
             paths.add(path)
         rows.append({"label": label, "value": list(values) if count > 1 else v})
         series.append(values)
@@ -259,15 +313,25 @@ def chart_fields(data, kind, basis):
               "source": single_line(data.get("source"), 48), "unit": unit, "rows": rows}
     if shares and data.get("whole") is True:
         result["whole"] = True
-    focus = single_line(data.get("focus", ""), 18, False)
+    focus = single_line(data.get("focus", ""), label_limit, False)
     if focus and not any(r["label"] == focus for r in rows):
         raise PlanError("Choose an existing row to highlight")
     result["focus"] = focus
     return result
 
 
-def exhibit_fields(raw):
+def exhibit_fields(raw, slot_count=2):
     data = record(raw)
+    result = _visual_fields(data)
+    if "slot" in data:
+        slot = data["slot"]
+        if type(slot) is not int or not 0 <= slot < slot_count:
+            raise PlanError("Choose an existing picture to replace")
+        result["slot"] = slot
+    return result
+
+
+def _visual_fields(data):
     kind, basis = data.get("kind"), data.get("basis")
     if isinstance(kind, str) and kind in CHARTS and basis in ("Observed", "Target", "Estimate", "Plan"):
         return chart_fields(data, kind, basis)
@@ -275,7 +339,7 @@ def exhibit_fields(raw):
         raise PlanError("Check the visual format and evidence label")
     steps = kind == "steps"
     rows, labels = [], set()
-    for item in items(data.get("rows"), 2, 4 if steps else 5):
+    for item in items(data.get("rows"), 2, 4 if steps else 100):
         row = record(item)
         label = single_line(row.get("label"), 18)
         key = unicodedata.normalize("NFKC", label).lower()
@@ -342,9 +406,9 @@ def section_fields(raw, section_ids, slide_ids):
         if "background" in slide:
             page["background"] = placement(slide["background"])
         if "exhibit" in slide:
-            if not index or len(page["slots"]) != 1:
-                raise PlanError("Add a visual to a single-picture content slide")
-            page["exhibit"] = exhibit_fields(slide["exhibit"])
+            if not index:
+                raise PlanError("Add a visual to a content slide after the opener")
+            page["exhibit"] = exhibit_fields(slide["exhibit"], len(page["slots"]))
         part["slides"].append(page)
     if section.get("storyboard") is not None:
         local_ids = {slide["id"] for slide in part["slides"]}

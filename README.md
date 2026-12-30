@@ -24,7 +24,7 @@ Your assistant does the research and creation before delivery, using tools it ha
 
 **Keep the author HTML private.** It includes unused images, uploads, source notes and planning details. Share a reviewed export with your audience. Only upload a file to Google or Canva if you have permission. Check fonts, line breaks and crops after conversion. Interactive controls stay in HTML. Section videos download separately.
 
-Use **Save private JSON** to keep edits. Opening the original HTML again restores the starting deck. Use **Open JSON** to resume your saved version. Ask the assistant for a new HTML if you want to open directly into those changes.
+Choose **Save private HTML** in a generated deck. Reopen the new file to resume on the same slide with the saved order, images and edits. The original file remains unchanged. The source-folder editor also supports **Save private JSON** and **Open JSON**. Both private formats contain material that can be absent from the final slides.
 
 ![Offline editor with the export choices, original coastal artwork and slide controls](docs/studio.png)
 
@@ -36,9 +36,11 @@ Start with **who will see the slides** and **what they need to decide**. Enter t
 
 ### Design and present offline
 
-Choose **Chart or steps → Browse 35 more charts** on a content slide with one picture. Search by name or narrow the gallery by what you need to show. Try a **bullet** for performance against a target, a **waterfall** to explain a change or a **Sankey** to follow a flow. Preview the same figures in a compatible view before applying. [See all formats and required columns](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/charts.md).
+Choose **Chart or steps → Browse 35 more charts** on a content slide with one or two pictures. Select which picture to replace. Search by name or narrow the gallery by what you need to show. Try a **bullet** for performance against a target, a **waterfall** to explain a change or a **Sankey** to follow a flow. Preview the same figures in a compatible view before applying. [See all formats and required columns](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/charts.md).
 
-The 35 gallery charts keep editable data in the private HTML project. Exports preserve the plot as a picture with separate slide text in PowerPoint. Review the visible labels and source before sharing. Keep precise location data out of the project.
+PowerPoint exports all 35 gallery plots as editable groups of shapes and labels. To recalculate the plot, change the data in Studio and export it again. Google Slides and Canva imports keep these plots as images and slide text editable. Large bar charts and tables split up to 100 rows across pages. Lines and steps support four series across 60 periods. Scatter and bubble charts take up to 120 points. Keep precise locations private.
+
+For PowerPoint templates, choose a master and preview the theme. Transfer supported placeholder layouts to the PowerPoint New Slide menu. The slides you already designed keep their composition. Use a copy of the original template in PowerPoint to preserve brand artwork and unsupported effects. The Google Slides and Canva downloads offer alternative fonts.
 
 Choose **Design** to compare section orders for a decision, a results review or an explanation. Preview colours and typography from a PowerPoint theme before applying them. Select a content slide with one picture and choose **Chart or steps** to build editable bars, tables or process diagrams. **Present** opens the current order with keyboard, swipe and section navigation.
 
@@ -163,6 +165,8 @@ A generic slide request can match several installed skills. Installing a plugin 
 | Export | Open the finished HTML and choose PowerPoint, Google Slides or Canva. | Google Slides and Canva require import. Check the converted slides. |
 
 ## Bring your own brand
+
+To keep additional PowerPoint masters, layout artwork and effects, see the optional [private master copy](plugins/ppt-slides-designer-tone/skills/html-to-ppt-google-slides-canva/references/design.md#retain-full-native-master-artwork-in-a-private-powerpoint-copy). A template can carry private text and image metadata. Review the original and keep the resulting file local.
 
 Each section ends with its own animation prompt, including the final section. Choose **Skip animation** to move on. For a local draft, use the source order or choose **Draft a pitch** for a decision. **Quick** is the default for new drafts. Review the source behind each scene, edit the wording and duration, and keep the storyboard before saving your project. Export each video separately. Changing the story leaves the slide order intact.
 

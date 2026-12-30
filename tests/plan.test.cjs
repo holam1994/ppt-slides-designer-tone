@@ -18,6 +18,34 @@ test('suggestions use the allowed orders, protect authored text and retain exist
   assert.equal(api.recommend({...slides[0],slots:[{},{}]}),'comparison');
 });
 const visual={kind:'bars',basis:'Observed',title:'Change',unit:'%',source:'June 2026',rows:api.parseRows('North | 0\nSouth\t22.75',false)};
+test('long exhibits keep every row, emphasis, scale and picture placement across continuations',()=>{
+  const rows=Array.from({length:100},(_,i)=>({label:'Place '+i,value:i<10?0:i}));
+  for(const [kind,limit] of [['bars',7],['table',10]]) {
+    const x=api.exhibit({...visual,kind,rows,focus:'Place 99',annotation:'Peak',slot:1},2);
+    assert.equal(x.slot,1);
+    assert.throws(()=>api.exhibit({...x,rows:[...rows,{label:'Extra',value:1}]}));
+    assert.throws(()=>api.exhibit(x,1));
+    for(const slot of [-1,2,0.1,'0',false,null]) assert.throws(()=>api.exhibit({...x,slot},2));
+    assert.ok(api.messages(x).length<110);
+    const slide={id:'places',exhibit:x}, section={slides:[{id:'opening'},slide,{id:'final'}]};
+    const before=JSON.stringify(section);
+    const pages=api.frames(section).map(api.view);
+    assert.equal(pages.length,Math.ceil(rows.length/limit)+2);
+    pages.forEach((p,i)=>assert.equal(p.folio,i+1));
+    const parts=pages.slice(1,-1).map(s=>s.exhibit);
+    assert.equal(JSON.stringify(parts.flatMap(p=>p.rows)),JSON.stringify(rows));
+    assert.equal(parts.filter(p=>p.focus||p.annotation).length,1);
+    assert.equal(parts.at(-1).focus,'Place 99');
+    parts.forEach((p,i)=>{
+      assert.equal(p.slot,1);
+      assert.equal(p.peak,99);
+      assert.equal(p.page,i+1);
+      assert.equal(p.pages,parts.length);
+      assert.ok(p.rows.length<=limit && p.rows.length>1);
+    });
+    assert.equal(JSON.stringify(section),before);
+  }
+});
 test('typed visual data rejects empty, ambiguous or unrepresentable inputs',()=>{
   assert.equal(api.exhibit(visual).rows[1].value,22.75);
   for(const input of ['A |', 'A | 2%','A | -1','A|5|2','A | 1e3','A | 1,200'])assert.throws(()=>api.parseRows(input,false));

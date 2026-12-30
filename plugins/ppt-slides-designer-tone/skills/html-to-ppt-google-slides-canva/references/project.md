@@ -42,7 +42,9 @@ In a **private** folder, create `plan.json` and a separate `art` directory conta
 - Supply 3–12 choices per placement when possible. One or two work for a documented shortage. Include an accurate credit with any required license and a clean public HTTPS source or an empty string for private art. The first option is selected unless you set a zero-based `selected`. The upload is separate.
 - For three sections you can provide `"orders":[["a","b","c"],["b","c","a"],["c","a","b"]]` at the top level. Supply only approved sequences. Each must contain every section exactly once and differ from the other sequences. Omit `orders` for up to three automatic permutations. A single section has one feasible sequence and two sections have two. The optional `order` selects a zero-based index.
 
-Use an optional `exhibit` on any single-picture content slide. The [chart guide](charts.md) gives the exact field order, limits and units for 35 charts. Include the original picture for restoration.
+Add one optional `exhibit` to any slide after the section opener. The [chart guide](charts.md) gives the field order, limits and units for each chart. Keep the original picture in its slot for restoration. On a two-picture slide, set `"slot": 0` inside the exhibit to replace the left picture or `"slot": 1` to replace the right. The default is 0. The other picture stays visible and can still be changed.
+
+Bars and tables accept 2–100 labelled values. Paste a label and a number per row, separated by a tab or a vertical bar, without column headings. Studio spreads the rows over consecutive slides, up to seven bars or ten table entries per slide. Bar lengths use one scale across the whole list. Choose **Preview page** to review any group of rows before applying. Edit the full list from any page. The pages share one headline, body, background and remaining picture. Keep one authored slide and one ID in the plan.
 
 ## Choose a background and layout for each content slide
 
@@ -70,7 +72,7 @@ Keep the section opener full bleed. Its only slot supplies its background. For s
 }
 ```
 
-Choose a background with space for text. Let the foreground supply the specific evidence or subject. Start with the takeaway. Use `feature` for a focal subject, `evidence` for a chart or supporting detail, `comparison` for a contrast, or `statement` for a concise point. Omit `layout` or choose `auto` to let Studio arrange the slide. With two foreground images Studio always uses Comparison and keeps both images uncropped. Both `layout` and `background` apply only to content slides.
+Choose a background with space for text. Let the foreground supply the specific evidence or subject. Start with the takeaway. Use `feature` for a focal subject, `evidence` for a chart or supporting detail, `comparison` for a contrast, or `statement` for a concise point. Omit `layout` or choose `auto` to let Studio arrange the slide. With two foreground pictures, Studio keeps both uncropped. Adding an exhibit gives it the larger area. Choose **Chart position** to switch sides or **Restore picture** to return to both pictures. Both `layout` and `background` apply only to content slides.
 
 When `background` is omitted, Studio reuses the section opener’s available options. This also works for older projects. It starts with the selected opener image, including a selected upload. Unused alternatives stay out of exports until chosen. Each slide remembers its own selection and upload. Changing the background leaves the opener and foreground choices intact. Saved JSON stores each inherited selection and any upload while keeping the shared options on the opener. An inherited upload can use `useOpenerUpload` in Studio’s saved JSON to avoid storing its bytes twice. In a new plan, supply a full cleared option list for an explicit background.
 
@@ -81,16 +83,24 @@ The packer builds a new object from the fields below. It drops unlisted keys at 
 | Object | Required fields | Optional fields |
 | --- | --- | --- |
 | Plan | `title`, `brand` | `sections`, `orders`, `order` |
-| Brand | `name`, `tone`, `typography`, `imagery`, `colors`, `sources` | `headline`, `heading`, `paragraph`, `logos`, `examples` |
+| Brand | `name`, `tone`, `typography`, `imagery`, `colors`, `sources` | `headline`, `heading`, `paragraph`, `logos`, `examples`, `template` |
+| Template | `extraColors`, `fonts`, `layouts`, `han` | |
+| Script font | `script` and at least one of `heading`, `paragraph` | |
+| Layout placeholder | `type`, `x`, `y`, `w`, `h` | |
 | Brand source | `title`, `note` | `url` |
 | Logo | `label`, `use`, `file`, `cleared` | |
 | Brand example or image option | `credit`, `file`, `cleared` | `source` |
 | Section | `id`, `title`, `slides` | `motion`, `storyMode`, `storyboard` |
 | Slide | `id`, `title`, `slots` | `body`, plus `layout`, `background` and `exhibit` on content slides |
+| Exhibit | `kind`, `basis`, `title`, `source`, `rows`, `unit` (except steps) | `slot`, `focus`, `whole`, `annotation` where supported |
 | Slot or explicit background | `options` | `selected` |
 | Storyboard scene | `slideId`, `role`, `title`, `seconds` | `body` |
 
 Use 1–24 brand sources. Keep the project title and source titles within 100 characters, notes within 400, brand name within 60, font names within 45, logo labels within 35, logo use within 78 and credits within 150. IDs allow up to 48 characters. As in Studio, emoji may count as two characters.
+
+The easiest way to supply `brand.template` is to [choose a master in Studio](design.md#apply-a-powerpoint-theme) and save the private project. Keep the first three brand colours for ink, paper and accent. The `extraColors` object accepts six-digit hex values for `dk2`, `lt2`, `accent2` through `accent6`, `hlink` and `folHlink`. Use `Hant` or `Hans` for `han`. The `fonts` array holds up to 128 unique script entries such as `{"script":"Hant","heading":"Noto Sans TC"}`. Use a four-letter script code or the `ea` and `cs` defaults.
+
+The `layouts` array holds up to 128 lists of 1–32 placeholders each. For each box, use integer positions and dimensions on a 0–100000 scale per axis. Keep the whole box on the slide with positive width and height. Supported types are `title`, `ctrTitle`, `subTitle`, `body`, `obj`, `pic`, `chart`, `tbl`, `dgm` and `media`. Empty `layouts` and `fonts` arrays and an empty `extraColors` object are valid.
 
 For [storyboards](storytelling.md), set `motion` to `null`, `clean`, `noir` or `ai`. The optional `storyMode` accepts `pitch` or the default `source`. The packer omits the default. Each of 1–8 scenes needs a supported role, a source slide ID from its own section and a whole duration of 2–15 seconds.
 
@@ -110,7 +120,9 @@ python -B "path/to/scripts/pack.py" plan.json art Presentation.html
 
 **Give the author the HTML first.** Open it directly on disk. Confirm the expected title, section count, image choices and all three export destinations. No server or separate project import is needed. The file embeds the editor, images, unused alternatives and private planning details. Keep it private. Source material for evidence review is added separately per session. A separately installed optional scan reader requires the full Studio folder.
 
-To recover current choices after editing, use **Save private JSON** in the browser. Reopen it later with **Open JSON**, or rebuild the self-contained presentation with the Python standard library.
+In the self-contained presentation, choose **Save private HTML** after editing. Open the new download to continue from the selected slide. The original stays unchanged. Each copy includes unselected pictures, uploads and planning notes. Keep it in a private folder. Temporary fact-check materials stay in the current tab.
+
+**Save private JSON** and **Open JSON** also work in the separate Studio folder and support sheet-only projects. To turn saved presentation JSON into a self-contained editor, run the following command with the Python standard library.
 
 ```sh
 python -B "path/to/scripts/html_deck.py" project.json Updated.html

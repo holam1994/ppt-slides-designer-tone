@@ -11,6 +11,12 @@
   <script defer src="story.js"></script>
   <script defer src="model.js"></script>
   <script defer src="sheet.js"></script>
+  <script defer src="charts.js"></script>
+  <script defer src="charts-compare.js"></script>
+  <script defer src="charts-series.js"></script>
+  <script defer src="borders.js"></script>
+  <script defer src="charts-parts.js"></script>
+  <script defer src="editable.js"></script>
   <script defer src="exports.js"></script>
   <script defer src="slides.js"></script>
   <script defer src="metrics.js"></script>
@@ -29,10 +35,6 @@
   <script defer src="coach.js"></script>
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="show.css">
-  <script defer src="charts.js"></script>
-  <script defer src="charts-compare.js"></script>
-  <script defer src="charts-series.js"></script>
-  <script defer src="charts-parts.js"></script>
   <script defer src="plan.js"></script>
   <script defer src="theme.js"></script>
   <script defer src="design.js"></script>
@@ -51,6 +53,7 @@
       <input type="file" id="project" accept=".json,application/json" hidden>
       <button id="open">Open JSON</button>
       <button id="save" class="border" title="Includes all images and source notes. Keep this file private.">Save private JSON</button>
+      <button id="save-html" class="primary" hidden title="Download an updated private copy. Open that HTML file to continue editing.">Save private HTML</button>
     </div>
   </header>
   <dialog id="design-dialog" aria-labelledby="design-title">
@@ -65,7 +68,7 @@
         <label>Who will see these slides?<input id="story-who" maxlength="90" autocomplete="off" placeholder="A role or group, no names needed" required></label>
         <label>What do they need to understand or decide?<input id="story-purpose" maxlength="140" autocomplete="off" placeholder="Start with a question, or ask Studio to find a message" required></label>
       </div>
-      <div class="brief-note"><span>Private planning notes · saved in project JSON</span><button type="button" id="find-message">Help me find the message</button></div>
+      <div class="brief-note"><span>Planning notes stay in the private project</span><button type="button" id="find-message">Help me find the message</button></div>
     </section>
     <section id="plan-panel" hidden>
         <label>Presentation type
@@ -95,6 +98,12 @@
       </section>
       <div id="chart-editor" class="desk-split">
         <div>
+          <label id="data-slot-field" hidden>Chart position
+            <select id="data-slot">
+              <option value="0">Left · keep the right picture</option>
+              <option value="1">Right · keep the left picture</option>
+            </select>
+          </label>
           <div class="desk-fields">
             <label>Visual<select id="data-kind"><option value="bars">Bar chart</option><option value="table">Table</option><option value="steps">Process steps</option></select></label>
             <label>These are<select id="data-basis"><option>Observed</option><option>Estimate</option><option>Target</option><option>Plan</option></select></label>
@@ -103,7 +112,7 @@
           <label>What was measured?<input id="data-title" maxlength="38" placeholder="Bookings by route"></label>
           <label>Source and period · visible on slide<input id="data-source" maxlength="48" placeholder="Booking log, April 2026"></label>
           <label id="data-unit-field">Unit<input id="data-unit" maxlength="10" placeholder="people"></label>
-          <label><span id="row-caption"></span><textarea id="data-rows" rows="5" maxlength="1800" spellcheck="false"></textarea></label>
+          <label><span id="row-caption"></span><textarea id="data-rows" rows="5" spellcheck="false" wrap="off"></textarea></label>
           <small id="paste-hint">Paste two columns or separate them with |.</small>
           <label class="desk-check" id="whole-field" hidden><input type="checkbox" id="data-whole">These counts cover the whole group once. Calculate shares.</label>
         </div>
@@ -113,6 +122,7 @@
             <label id="headline-field" hidden>Slide headline · visible to everyone<input type="text" id="data-claim" maxlength="90" autocomplete="off"></label>
           </div>
           <canvas id="data-preview" aria-label="Proposed slide" width="1280" height="720" hidden></canvas>
+          <label id="data-page-field" hidden>Preview page<select id="data-page"></select></label>
           <div id="data-feedback" role="status"></div>
           <p id="chart-check">Check the message against the source. Numbers alone cannot explain why something happened.</p>
           <button class="primary" id="data-apply" disabled>Use on this slide</button>
@@ -121,11 +131,14 @@
       </div>
     </section>
     <section id="theme-panel" hidden>
-      <p>Choose a PowerPoint file you can use. Preview its three colours and two fonts on this slide. Your images, text and layouts stay in place.</p>
+      <p>Choose a PowerPoint file you have permission to use. Preview one master’s colours and fonts on this slide. Existing slide positions stay in place.</p>
       <label>Local PPTX or POTX · up to 32 MiB<input type="file" id="theme-file" accept=".pptx,.potx"></label>
+      <label hidden id="theme-master-field">Slide master<select id="theme-master"></select></label>
+      <label hidden id="theme-han-field">Chinese text<select id="theme-han"><option value="Hant">Traditional</option><option value="Hans">Simplified</option></select></label>
       <p id="theme-status" role="status"></p>
       <div class="desk-split"><div id="theme-details"></div><canvas id="theme-preview" width="1280" height="720" aria-label="Preview with imported colours and fonts" hidden></canvas></div>
-      <p>Use one shared master theme. Fonts must be installed on the viewing device. The template’s text, slide masters, logos and pictures stay outside this project.</p>
+      <label hidden class="desk-check" id="theme-layout-field"><input type="checkbox" id="theme-layouts" checked>Include reusable layouts in PowerPoint’s New Slide menu</label>
+      <p>Layouts preserve supported placeholder positions scaled to widescreen. Template text, pictures, logos and effects stay out. Install the fonts locally to see the intended type.</p>
       <button id="theme-apply" disabled class="primary">Apply to the whole deck</button>
       <button id="theme-undo" class="border" hidden>Undo theme change</button>
     </section>
@@ -154,10 +167,12 @@
     <h2 id="canva-title">Take your deck to Canva</h2>
     <p id="canva-privacy">Studio prepares a PowerPoint file on this device. Importing it into Canva sends your slides to Canva. Check you have permission first.</p>
     <ol>
-      <li>Download the PPTX and review the text and selected pictures.</li>
+      <li>Download the PPTX. Gallery charts are pictures in this copy. Review the text and selected images.</li>
       <li>In Canva, import the PPTX. Keep your private HTML and JSON on this device.</li>
       <li>Check fonts, spacing and image crops before sharing. Some elements may change or lose editability.</li>
     </ol>
+    <label>Fonts in this copy <select id="canva-fonts"></select></label>
+    <p>Optional substitutes use Noto fonts for supported scripts. Check availability and line breaks in Canva.</p>
     <button id="canva-pptx" class="primary">Download PPTX for Canva ↓</button>
     <p id="canva-status" role="status"></p>
     <p class="canva-note">Picture choices, fact checks and animation controls stay in Studio. Download section videos separately.</p>
@@ -170,10 +185,12 @@
     <h2 id="slides-title">Edit in Google Slides</h2>
     <p id="slides-privacy">Downloads stay local. Uploading a deck or pasting a script sends slide text and pictures to Google. Check permissions first. Keep your HTML and project JSON private.</p>
     <ol>
-      <li>Download the editable deck. Check every slide before uploading it.</li>
+      <li>Download the deck. Text stays editable and gallery charts are pictures. Check each slide before uploading it.</li>
       <li>In Google Drive, choose <strong>New → File upload</strong>. Open the file with Google Slides.</li>
       <li>To convert it, choose <strong>File → Save as Google Slides</strong>. Check fonts and crops before sharing.</li>
     </ol>
+    <label>Fonts in this copy <select id="slides-fonts"></select></label>
+    <p>Optional substitutes use Noto fonts for supported scripts. Check availability and line breaks in Slides.</p>
     <button id="slides-pptx" class="primary">Download PPTX</button>
     <details id="slides-native">
       <summary>Append editable slides with Apps Script</summary>
@@ -254,7 +271,7 @@
         </div>
         <input type="file" id="upload" accept="image/jpeg,image/png,image/webp" hidden>
         <details><summary>Image credits</summary><div id="credits"></div></details>
-        <p class="privacy">Safe Share saves one picture per slide. Your HTML and JSON may include unused images and notes. Keep both private. Save private JSON keeps your edits. Use Open JSON to resume.</p>
+        <p class="privacy">Safe Share saves one picture per slide. HTML and JSON include unused images and private notes. Keep both private. <span id="resume-hint">Save private JSON keeps your edits. Use Open JSON to resume.</span></p>
       </div>
     </section>
     <section id="order" aria-label="Section order" hidden>

@@ -7,16 +7,18 @@
   // Only the selected foreground leaves Studio. In particular, an exhibit
   // replaces its source picture, including any upload or alternate choices.
   function foreground(slide) {
-    if (!slide.exhibit) return {
-      slots:slide.slots.map(slot=>({selected:0,options:[{src:window.Tone.active(slot)}]}))
-    };
-    const {kind,title,unit,source,basis,rows,focus,annotation}=slide.exhibit;
+    const slots=slide.slots.map((picture,i)=>slide.exhibit && i===(slide.exhibit.slot??0)
+      ? {} : {selected:0,options:[{src:window.Tone.active(picture)}]});
+    if (!slide.exhibit) return {slots};
+    const {kind,title,unit,source,basis,rows,focus,annotation,slot,page,pages,peak}=slide.exhibit;
     const exhibit={kind,title,unit,source,basis,rows:rows.map(({label,value})=>({label,value:Array.isArray(value)?[...value]:value}))};
+    if (slot!==undefined) exhibit.slot=slot;
+    if (pages) Object.assign(exhibit,{page,pages,peak});
     if (kind!=='steps') {
       if (focus && rows.some(row=>row.label===focus)) exhibit.focus=focus;
       if (annotation) exhibit.annotation=annotation;
     }
-    return {slots:[{}],exhibit};
+    return {slots,exhibit};
   }
 
   // Capture the visible selection before asynchronous image decoding starts.
@@ -24,15 +26,16 @@
     const {name,colors,heading,paragraph} = p.brand;
     const sections = p.sections.map(section => ({
       id:section.id, title:section.title,
-      slides:section.slides.map(slide => ({
-        id:slide.id, title:slide.title, body:slide.body, layout:slide.layout,
+      slides:(window.TonePlan ? window.TonePlan.frames(section).map(window.TonePlan.view) : section.slides).map(slide => ({
+        id:slide.id, title:slide.title, body:slide.body, layout:slide.layout, folio:slide.folio,
         ...(slide.id===section.slides[0].id?{}:{
           background:{selected:0,options:[{src:window.Tone.active(window.Tone.background(section,slide))}]}
         }),
         ...foreground(slide)
       }))
     }));
-    return {brand:{name,colors:[...colors],heading,paragraph},sections,orders:p.orders.map(ids=>[...ids]),order:p.order};
+    const template=p.brand.template ? {template:window.ToneTheme.validate(p.brand.template)} : {};
+    return {brand:{name,colors:[...colors],heading,paragraph,...template},sections,orders:p.orders.map(ids=>[...ids]),order:p.order};
   }
 
   function element(item) {

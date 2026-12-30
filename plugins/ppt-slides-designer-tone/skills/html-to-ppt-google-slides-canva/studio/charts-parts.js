@@ -182,135 +182,183 @@
     return label.normalize('NFKC').split('>').map(n=>n.trim());
   }
   function normal(name){return name.toLowerCase();}
-  function positivePaths(rows){
+  function positivePaths(rows,flow=false){
     const paths=new Set();
     for(const [label,n] of rows){
       const nodes=pair(label), key=normal(nodes.join('>'));
-      if(nodes.length!==2||nodes.some(s=>!s)||n<=0)
-        throw Error('Use two names separated by > and a positive amount on each row.');
+      if(nodes.length<2||nodes.length>4||nodes.some(s=>!s||[...s].length>18)||n<=0)
+        throw Error('Use two to four names of at most 18 characters separated by > and a positive amount.');
+      if(flow&&nodes.length!==pair(rows[0][0]).length)throw Error('Use the same number of stages in every flow.');
       if(paths.has(key))throw Error('Combine duplicate paths into one row before drawing.');
+      if([...paths].some(p=>key.startsWith(p+'>')||p.startsWith(key+'>')))
+        throw Error('Enter leaf amounts only. Parent totals are calculated.');
       paths.add(key);
     }
   }
   add({
     id:'sankey',label:'Sankey',family:'Flow',
-    why:'Trace amounts from origins to destinations. Use one row per path across two stages.',
-    columns:['From > To','Amount'],min:2,max:7,unit:'orders',
-    sample:[['Web > Store',33],['Web > Delivery',52],['Phone > Store',28],['Phone > Delivery',12]],
-    validate:positivePaths,
+    why:'Trace complete paths such as Web > Trial > Sale. Keep the same two to four stages on every row.',
+    columns:['From > To','Amount'],min:2,max:16,unit:'orders',
+    sample:[['Web > Try > Buy',33],['Web > Try > Exit',52],['Phone > Try > Buy',28],['Phone > Try > Exit',12]],
+    validate:rows=>positivePaths(rows,true),
     draw(g,rows,o){
-      const sides=[new Map(),new Map()];
+      const stages=pair(rows[0][0]).map(()=>new Map()), sum=total(rows);
       const links=rows.map(([name,n])=>{
-        const ends=pair(name).map((node,k)=>{
-          const index=sides[k],key=normal(node);
-          if(!index.has(key))index.set(key,{name:node,n:0,id:index.size,used:0});
-          const item=index.get(key);item.n+=n;
-          if(o.focus===name)item.active=true;
-          return item;
+        const ends=pair(name).map((label,k)=>{
+          const layer=stages[k],id=normal(label);
+          if(!layer.has(id))layer.set(id,{label,n:0,i:layer.size,in:0,out:0});
+          const node=layer.get(id);
+          node.n+=n;
+          if(o.focus===name)node.active=true;
+          return node;
         });
         return {name,n,ends};
       });
-      const selected=links.find(link=>link.name===o.focus);
-      o.text(selected?pair(selected.name).join(' → ')+' · '+o.fmt(selected.n):'Total flow · '+o.fmt(fixed(total(rows))),
-        320,20,19,selected?o.accent:o.ink,'center',true,604);
-      const h=305, gap=44, scale=(h-gap*(Math.max(...sides.map(s=>s.size))-1))/total(rows);
-      for(const [k,nodes] of sides.entries()){
-        let top=52+(h-(nodes.size-1)*gap-scale*total(rows))/2;
-        for(const item of nodes.values()){
-          item.y=top;
-          const cy=top+scale*item.n/2,sel=!!item.active;
-          block(g,k?463:165,top,12,item.n*scale,sel?o.accent:o.ink);
-          const x=k?484:156, align=k?'left':'right';
-          o.text(item.name,x,cy-10,17,sel?o.accent:o.ink,align,sel,150);
-          o.text(o.fmt(fixed(item.n)),x,cy+10,16,o.ink,align,false,150);
-          top+=scale*item.n+gap;
+      const chosen=links.find(v=>v.name===o.focus);
+      o.text(chosen?pair(chosen.name).join(' → ')+' · '+o.fmt(chosen.n):'Total flow · '+o.fmt(fixed(sum)),
+        320,18,19,chosen?o.accent:o.ink,'center',true,610);
+      const peak=Math.max(...stages.map(m=>m.size)),gap=peak>10?16:peak>6?21:34, scale=(314-(peak-1)*gap)/sum;
+      const pitch=624/stages.length;
+      stages.forEach((layer,k)=>{
+        let y=48+(peak-layer.size)*gap/2;
+        for(const v of layer.values()){
+          v.x=8+(k+.5)*pitch;v.y=y;
+          y+=v.n*scale+gap;
         }
-      }
-      for(const k of [0,1]){
-        for(const link of [...links].sort((a,b)=>a.ends[1-k].id-b.ends[1-k].id)){
-          const node=link.ends[k];
-          link[k]=node.y+node.used;node.used+=scale*link.n;
+      });
+      for(let k=0;k<stages.length-1;k++){
+        // Each stage has independent in/out offsets. Sorting by the opposite
+        // endpoint keeps adjacent ribbons together through splits and merges.
+        for(const l of [...links].sort((a,b)=>a.ends[k+1].i-b.ends[k+1].i)){
+          const a=l.ends[k];l.y0=a.y+a.out;a.out+=l.n*scale;
         }
+        for(const l of [...links].sort((a,b)=>a.ends[k].i-b.ends[k].i)){
+          const b=l.ends[k+1];l.y1=b.y+b.in;b.in+=l.n*scale;
+        }
+        g.save();
+        for(const l of [...links].sort((a,b)=>Number(a===chosen)-Number(b===chosen))){
+          const a=l.ends[k].x+5,b=l.ends[k+1].x-5,m=(a+b)/2,h=l.n*scale;
+          const {y0,y1}=l;
+          g.beginPath();g.moveTo(a,y0);g.bezierCurveTo(m,y0,m,y1,b,y1);
+          g.lineTo(b,y1+h);g.bezierCurveTo(m,y1+h,m,y0+h,a,y0+h);g.closePath();
+          g.globalAlpha=l===chosen?.85:.40;g.fillStyle=l===chosen?o.accent:colors[2];g.fill();
+          g.globalAlpha=1;g.strokeStyle='#FFFFFF';g.lineWidth=.7;g.stroke();
+        }
+        g.restore();
       }
-      g.save();
-      for(const {name,n,0:y0,1:y1} of links.sort((a,b)=>Number(o.focus===a.name)-Number(o.focus===b.name))){
-        const height=n*scale;
-        g.beginPath();g.moveTo(177,y0);g.bezierCurveTo(326,y0,314,y1,463,y1);
-        g.lineTo(463,y1+height);g.bezierCurveTo(314,y1+height,326,y0+height,177,y0+height);
-        g.closePath();g.globalAlpha=name===o.focus ? .88 : .48;
-        g.fillStyle=name===o.focus?o.accent:colors[2];g.fill();
-        g.globalAlpha=1;g.strokeStyle='#FFFFFF';g.lineWidth=.8;g.stroke();
+      for(const layer of stages) for(const v of layer.values()){
+        const ink=v.active?o.accent:o.ink, cy=v.y+v.n*scale/2;
+        block(g,v.x-5,v.y,10,v.n*scale,ink);
+        const size=peak>10?12:peak>6?14:16, label=v.label+' · '+o.fmt(fixed(v.n));
+        const width=Math.min(pitch-14,label.length*size*.8+14);
+        block(g,v.x-width/2,cy-size*.62,width,size*1.24,'#FFFFFF');
+        o.text(label,v.x,cy,size,ink,'center',!!v.active,width-5);
       }
-      g.restore();
     }
   });
   add({
     id:'sunburst',label:'Sunburst',family:'Composition',
-    why:'Break down a whole into two levels. Enter only leaf values. Parents are calculated.',
-    columns:['Parent > Child','Amount'],min:2,max:7,unit:'orders',
-    sample:[['Web > Direct',33],['Web > Search',27],['Retail > North',25],['Retail > South',15]],
-    validate:positivePaths,
+    why:'Break down a whole into two to four levels. Enter only leaf values. Parents are calculated.',
+    columns:['Parent > Child','Amount'],min:2,max:16,unit:'orders',
+    sample:[['Web > Ads > Search',33],['Web > Ads > Video',27],['Retail > North',25],['Retail > South',15]],
+    validate:rows=>positivePaths(rows),
     draw(g,rows,o){
-      const groups=new Map(), sum=total(rows);
+      const root={children:new Map(),n:total(rows)}, depth=Math.max(...rows.map(r=>pair(r[0]).length));
       for(const [label,n] of rows){
-        const [parent,name]=pair(label),key=normal(parent);
-        if(!groups.has(key))groups.set(key,{parent,total:0,children:[]});
-        const group=groups.get(key);
-        group.total+=n;group.children.push({label,name,n});
-      }
-      const cx=168,cy=190;
-      let angle=-Math.PI/2,idx=0;
-      const step=342/(rows.length+groups.size);
-      let y=19+step/2;
-      for(const [k,{parent,total:mass,children}] of [...groups.values()].entries()){
-        const end=angle+tau*mass/sum;
-        const parentShade=colors[k%2===0?0:2];
-        slice(g,cx,cy,angle,end,98,44,parentShade);
-        block(g,350,y-8,14,16,parentShade);
-        o.text(parent,371,y,17,o.ink,'left',true,155);
-        o.text(o.fmt(fixed(mass)),632,y,17,o.ink,'right',true,96);
-        y+=step;
-        for(const {label,name,n} of children){
-          const next=angle+tau*n/sum;
-          const shade=color(o,label,idx++), active=o.focus===label;
-          slice(g,cx,cy,angle,next,157,98,shade);
-          block(g,370,y-6,12,12,shade);
-          o.text(name,391,y,16,active?o.accent:o.ink,'left',active,135);
-          o.text(o.fmt(n),632,y,16,active?o.accent:o.ink,'right',active,96);
-          y+=step;
-          angle=next;
+        let v=root;
+        for(const name of pair(label)){
+          const key=normal(name);
+          if(!v.children.has(key))v.children.set(key,{children:new Map(),n:0});
+          v=v.children.get(key);v.n+=n;
+          if(o.focus===label)v.active=true;
         }
-        line(g,cx+44*Math.cos(end),cy+44*Math.sin(end),
-          cx+158*Math.cos(end),cy+158*Math.sin(end),'#FFFFFF',3);
+        v.label=label;
       }
+      let idx=0,parent=0;
+      const step=Math.min(48,344/rows.length), dr=122/depth, size=rows.length>11?13:16;
+      function draw(node,start,level){
+        for(const child of node.children.values()){
+          const end=start+tau*child.n/root.n, inner=35+level*dr;
+          const shade=child.active?o.accent:child.label?colors[idx%colors.length]:colors[(parent++%3)*2];
+          slice(g,166,190,start,end,inner+dr,inner,shade);
+          if(child.label){
+            const y=190+(idx-(rows.length-1)/2)*step;
+            block(g,338,y-6,11,12,shade);
+            o.text(pair(child.label).join(' › '),357,y,size,child.active?o.accent:o.ink,'left',!!child.active,198);
+            o.text(o.fmt(child.n),636,y,size,child.active?o.accent:o.ink,'right',true,76);
+            idx++;
+          } else draw(child,start,level+1);
+          start=end;
+        }
+      }
+      draw(root,-Math.PI/2,0);
+      o.text(o.fmt(fixed(root.n)),166,190,17,o.ink,'center',true,61);
     }
   });
 
-  // Hand-sketched continental outlines, longitude then latitude. The backdrop
-  // is deliberately coarse. Marker centres use the actual input coordinates.
-  const coasts=[
-    [[-168,66],[-160,71],[-141,70],[-132,69],[-123,70],[-113,69],[-101,67],[-91,69],[-84,68],[-92,58],[-81,52],[-76,62],[-66,59],[-55,52],[-66,46],[-72,42],[-76,36],[-81,30],[-80,25],[-85,30],[-95,29],[-98,22],[-92,18],[-86,21],[-88,15],[-83,11],[-77,8],[-80,7],[-89,13],[-95,16],[-105,19],[-113,29],[-118,33],[-124,40],[-124,49],[-130,54],[-140,59],[-151,61],[-163,55],[-159,60],[-166,60],[-162,65]],
-    [[-79,9],[-72,12],[-62,10],[-57,6],[-50,2],[-49,-1],[-41,-3],[-35,-7],[-39,-16],[-41,-22],[-49,-27],[-53,-33],[-58,-36],[-63,-40],[-67,-48],[-67,-54],[-71,-55],[-75,-48],[-73,-40],[-71,-28],[-70,-19],[-77,-13],[-81,-5],[-79,2]],
-    [[-73,77],[-61,82],[-33,83],[-20,80],[-22,72],[-33,67],[-43,60],[-51,63],[-55,71]],
-    [[-81,65],[-78,73],[-87,76],[-87,71],[-92,75],[-77,78],[-62,67],[-66,63]],
-    [[-24,65],[-20,67],[-13,66],[-16,64],[-22,63]],
-    [[-17,15],[-13,27],[-6,36],[11,37],[12,33],[20,30],[26,32],[33,31],[38,20],[44,12],[51,12],[48,5],[42,-1],[40,-11],[36,-19],[33,-25],[28,-33],[20,-35],[16,-30],[12,-17],[13,-8],[9,0],[10,4],[1,5],[-7,4],[-12,7]],
-    [[44,-25],[44,-17],[50,-12],[49,-19],[46,-25]],
-    [[-9,37],[-9,44],[-1,44],[-5,48],[5,52],[10,55],[17,55],[12,58],[5,59],[9,64],[19,69],[28,71],[42,68],[56,68],[70,73],[81,72],[98,77],[112,74],[124,73],[139,71],[152,71],[164,69],[179,67],[179,61],[162,59],[159,51],[155,55],[145,59],[137,54],[141,48],[134,43],[129,42],[129,36],[126,35],[124,40],[119,39],[121,31],[119,25],[110,21],[106,21],[109,12],[105,9],[103,13],[99,10],[104,2],[102,1],[99,5],[97,15],[93,20],[89,22],[83,19],[80,10],[77,7],[74,12],[71,20],[64,25],[58,26],[56,27],[50,30],[52,26],[57,25],[59,21],[54,17],[45,13],[39,20],[34,29],[35,36],[28,36],[24,40],[22,37],[16,44],[13,45],[17,40],[15,38],[9,44],[3,43],[-2,37]],
-    [[-8,58],[-3,59],[-2,55],[2,51],[-5,50],[-5,54]],
-    [[-10,55],[-6,55],[-7,51],[-10,52]],
-    [[130,32],[135,34],[141,40],[144,44],[141,36],[139,34],[133,32]],
-    [[121,18],[124,14],[126,8],[124,6],[120,12]],
-    [[95,6],[103,2],[106,-6],[100,-3]],
-    [[108,1],[117,7],[119,2],[116,-4],[110,-4]],
-    [[105,-6],[114,-7],[119,-8],[114,-9],[106,-8]],
-    [[119,-1],[123,2],[121,-6],[119,-4]],
-    [[131,-1],[140,-2],[152,-6],[147,-10],[140,-8]],
-    [[113,-22],[119,-19],[127,-14],[134,-12],[137,-17],[142,-11],[146,-18],[153,-27],[150,-35],[144,-39],[138,-35],[133,-32],[127,-32],[117,-35],[114,-29]],
-    [[144,-41],[148,-41],[147,-44],[145,-43]],
-    [[166,-46],[174,-40],[176,-35],[179,-38],[176,-42],[171,-45],[169,-47]],
-    [[-180,-78],[-155,-76],[-126,-74],[-102,-72],[-71,-70],[-63,-63],[-59,-67],[-66,-74],[-38,-77],[-18,-71],[11,-70],[36,-68],[53,-65],[75,-70],[95,-67],[115,-66],[142,-67],[165,-75],[180,-78],[180,-90],[-180,-90]]
-  ];
+  // Use the shortest longitude interval for regional views, including the
+  // Pacific date line. Clip before export so off-plot points never move shapes.
+  function backdrop(g,rows){
+    const angles=rows.map(r=>r[2]).sort((a,b)=>a-b), lat=rows.map(r=>r[1]);
+    let gap=-1,origin;
+    angles.forEach((a,i)=>{
+      const b=angles[i+1]??angles[0]+360;
+      if(b-a>gap){gap=b-a;origin=b;}
+    });
+    const span=360-gap, height=Math.max(...lat)-Math.min(...lat);
+    const regional=span<=120&&height<=86;
+    const center=regional?(origin+span/2+540)%360-180:0;
+    const mid=regional?(Math.min(...lat)+Math.max(...lat))/2:0;
+    const scale=regional?Math.min(336/Math.max(16,span),223/Math.max(12,height)):1.055;
+    const x=lon=>217+(lon-center)*scale,y=a=>190-(a-mid)*scale;
+    const project=lon=>x(lon+360*Math.round((center-lon)/360));
+    const planes=[[0,4,1],[0,432,-1],[1,48,1],[1,332,-1]];
+    const inside=(p,[k,b,d])=>(p[k]-b)*d>=0;
+    function cut(a,b,[k,v]){
+      const t=(v-a[k])/(b[k]-a[k]);
+      return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    }
+    function land(poly){
+      for(const side of planes){
+        const out=[];
+        let prev=poly.at(-1);
+        for(const p of poly){
+          if(inside(prev,side)!==inside(p,side))out.push(cut(prev,p,side));
+          if(inside(p,side))out.push(p);
+          prev=p;
+        }
+        if(out.length<3)return;
+        poly=out;
+      }
+      g.beginPath();poly.forEach(([u,v],i)=>i?g.lineTo(u,v):g.moveTo(u,v));
+      g.closePath();g.fill();g.stroke();
+    }
+    function borders(poly){
+      let any=false;g.beginPath();
+      for(let i=1;i<poly.length;i++){
+        let a=poly[i-1],b=poly[i];
+        for(const side of planes){
+          if(!inside(a,side)&&!inside(b,side)){a=null;break;}
+          if(!inside(a,side))a=cut(a,b,side);
+          else if(!inside(b,side))b=cut(a,b,side);
+        }
+        if(a){g.moveTo(...a);g.lineTo(...b);any=true;}
+      }
+      if(any)g.stroke();
+    }
+    block(g,4,48,428,284,'#F3F7F7');
+    const {world,regions}=window.ToneBorders;
+    for(const shift of regional&&Math.abs(center)>110?[0,Math.sign(center)*360]:[0]){
+      const points=poly=>poly.map(([u,v])=>[x(u/100+shift),y(v/100)]);
+      g.fillStyle='#CDDADB';g.strokeStyle='#879FA1';g.lineWidth=.62;
+      world.forEach(poly=>land(points(poly)));
+      if(regional){
+        g.strokeStyle='#A1B5B7';g.lineWidth=.75;
+        regions.forEach(poly=>borders(points(poly)));
+      }
+    }
+    return {x:regional?project:x,y,regional};
+  }
   function markerLabels(points){
     // Rank the mark positions on a deterministic grid. Move only the key
     // number, never the mark centre, when locations lie close to one another.
@@ -331,26 +379,17 @@
   }
   add({
     id:'map',label:'Map',family:'Geography',
-    why:'Locate places by latitude and longitude. Area represents amount. Coastlines are approximate. Check nearby markers.',
-    columns:['Place','Latitude','Longitude','Amount'],min:1,max:6,unit:'orders',
+    why:'Locate places by latitude and longitude. Zoom follows the data. Boundaries are approximate. Compare overlapping marks in the key.',
+    columns:['Place','Latitude','Longitude','Amount'],min:1,max:24,unit:'orders',
     sample:[['Lima',-12.05,-77.04,32],['Dakar',14.72,-17.47,57],['Mumbai',19.08,72.88,83],['Tokyo',35.68,139.69,39]],
     validate(rows){
       if(rows.some(([,lat,lon,n])=>Math.abs(lat)>90||Math.abs(lon)>180||n<=0))
         throw Error('Use latitude from −90 to 90, longitude from −180 to 180 and a positive amount.');
     },
     draw(g,rows,o){
-      const scale=1.075, x=lon=>217+lon*scale,y=lat=>190-lat*scale;
-      block(g,x(-180),y(90),360*scale,180*scale,'#F3F7F7');
-      g.fillStyle='#CDDADB';
-      for(const poly of coasts){
-        g.beginPath();
-        poly.forEach(([lon,lat],i)=>i?g.lineTo(x(lon),y(lat)):g.moveTo(x(lon),y(lat)));
-        g.closePath();g.fill();
-      }
-      for(let lon=-120;lon<=120;lon+=60)line(g,x(lon),y(90),x(lon),y(-90),'#B6C8C9',.65);
-      for(let lat=-60;lat<=60;lat+=30)line(g,x(-180),y(lat),x(180),y(lat),'#B6C8C9',lat ? .65 : 1.35);
+      const {x,y,regional}=backdrop(g,rows);
       const peak=Math.max(...rows.map(r=>r[3]));
-      const points=rows.map(([label,lat,lon,n],i)=>({x:x(lon),y:y(lat),r:18*Math.sqrt(n/peak),i,active:o.focus===label}));
+      const points=rows.map(([label,lat,lon,n],i)=>({x:x(lon),y:y(lat),r:(rows.length>12?12:18)*Math.sqrt(n/peak),i,active:o.focus===label}));
       if(points.some((a,i)=>points.slice(i+1).some(b=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r)))
         o.text('Some locations overlap. Compare the listed values.',217,28,16,o.ink,'center',false,422);
       const keys=markerLabels(points);
@@ -359,6 +398,13 @@
         const mark=points[i],key=keys[i],cy=190+(i-(rows.length-1)/2)*step;
         const ink=mark.active?o.accent:o.ink;
         line(g,mark.x,mark.y,key.x,key.y,ink,1.5);
+        if(rows.length>8){
+          const size=rows.length>18?12:15;
+          o.text(String(i+1),452,cy,size,ink,'center',true);
+          o.text(name,466,cy,size,ink,'left',mark.active,102);
+          o.text(o.fmt(n),637,cy,size,ink,'right',true,66);
+          return;
+        }
         o.text(String(i+1),456,cy-10,16,ink,'center',true);
         o.text(name,474,cy-10,17,ink,'left',mark.active,158);
         o.text(o.fmt(n),474,cy+12,17,ink,'left',true,158);
@@ -370,7 +416,7 @@
         circle(g,cx,cy,11,'#FFF');
         o.text(String(i+1),cx,cy,15,points[i].active?o.accent:o.ink,'center',true);
       });
-      o.text('Approximate coastlines  ·  Circle area shows amount',217,352,16,o.muted,'center',false,425);
+      o.text((regional?'Regional':'World')+' · Approximate borders · Area shows amount',217,352,16,o.muted,'center',false,425);
     }
   });
 })();

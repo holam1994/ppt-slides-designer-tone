@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / 'plugins' / 'ppt-slides-designer-tone'
 # External modules are allowed only where reviewed. Versions and licenses still need review.
 PYTHON = {'pack.py': {'PIL', 'html_deck'}, 'extract.py': {'defusedxml', 'pymupdf'},
+          'native_masters.py': {'PIL', 'lxml'},
           'semantic.py': {'numpy', 'onnxruntime', 'tokenizers'}}
 MANIFESTS = re.compile(
     r'(?i)^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|'

@@ -262,30 +262,76 @@
 
   // Use slide-master relationships, never the first numbered theme. The notes
   // and handout masters can point to entirely different colour schemes.
-  async function themePart(file) {
+  async function themePart(file,reader) {
     check(file instanceof Blob && file.size>0 && file.size<=32*MiB);
     const bytes=await file.arrayBuffer();
     check(bytes.byteLength===file.size);
     const zip=archive(bytes,'.pptx');
     check(zip.has('[Content_Types].xml'));
-    const masters=[...zip.names()].filter(n=>/^ppt\/slideMasters\/[^/]+\.xml$/.test(n));
+    let masters=[...zip.names()].filter(n=>/^ppt\/slideMasters\/[^/]+\.xml$/.test(n));
     check(masters.length>0 && masters.length<=32);
-    const themes=new Set();
+    // Follow only the three internal part types needed by the theme picker.
+    // Never resolve a relationship as a URL, open a slide or load its media.
+    function links(root,kind) {
+      check(root.localName==='Relationships' &&
+        root.namespaceURI==='http://schemas.openxmlformats.org/package/2006/relationships');
+      const map=new Map();
+      for (const x of root.children) {
+        if (x.localName!=='Relationship' || x.namespaceURI!==root.namespaceURI ||
+          !['http://schemas.openxmlformats.org/officeDocument/2006/relationships/'+kind,
+            'http://purl.oclc.org/ooxml/officeDocument/relationships/'+kind].includes(x.getAttribute('Type'))) continue;
+        const id=x.getAttribute('Id'), target=x.getAttribute('Target');
+        check(id && !map.has(id) && [null,'Internal'].includes(x.getAttribute('TargetMode')));
+        const match=kind==='slideMaster' ? /^(?:\/ppt\/)?(slideMasters\/slideMaster\d+\.xml)$/.exec(target) :
+          kind==='slideLayout' ? /^(?:\.\.\/|\/ppt\/)(slideLayouts\/slideLayout\d+\.xml)$/.exec(target) :
+          /^(?:\.\.\/|\/ppt\/)(theme\/theme\d+\.xml)$/.exec(target);
+        check(match && zip.has('ppt/'+match[1]));
+        map.set(id,'ppt/'+match[1]);
+      }
+      return map;
+    }
+    function orderedParts(xml,kind,map) {
+      const list=child(xml,kind+'IdLst');
+      if (!list) return [...map.values()];
+      const paths=children(list,kind+'Id').map(el=>map.get(
+        el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') ||
+        el.getAttributeNS('http://purl.oclc.org/ooxml/officeDocument/relationships','id')));
+      check(paths.every(Boolean) && new Set(paths).size===paths.length);
+      return paths;
+    }
+    const themes=new Map(), results=[];
+    let size, count=0;
+    if (reader) {
+      const presentation=await zip.xml('ppt/presentation.xml',1024*1024);
+      size=child(presentation,'sldSz');
+      if (child(presentation,'sldMasterIdLst')) {
+        const rels=await zip.xml('ppt/_rels/presentation.xml.rels',512*1024);
+        masters=orderedParts(presentation,'sldMaster',links(rels,'slideMaster'));
+        check(masters.length>0 && masters.length<=32);
+      }
+    }
     for (const path of masters) {
       check(/^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(path));
       const root=await zip.xml(path.replace('/slideMasters/','/slideMasters/_rels/')+'.rels',64*1024);
-      check(root.localName==='Relationships' &&
-        root.namespaceURI==='http://schemas.openxmlformats.org/package/2006/relationships');
-      const links=[...root.children].filter(x=>x.localName==='Relationship' && x.namespaceURI===root.namespaceURI &&
-        ['http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme',
-         'http://purl.oclc.org/ooxml/officeDocument/relationships/theme'].includes(x.getAttribute('Type')));
-      check(links.length===1 && [null,'Internal'].includes(links[0].getAttribute('TargetMode')));
-      const match=/^(?:\.\.\/|\/ppt\/)(theme\/theme\d+\.xml)$/.exec(links[0].getAttribute('Target'));
-      check(match);
-      themes.add('ppt/'+match[1]);
+      const refs=links(root,'theme');
+      check(refs.size===1);
+      const name=[...refs.values()][0];
+      if (!themes.has(name)) themes.set(name,reader ? reader.theme(await zip.xml(name,512*1024)) : null);
+      if (!reader) continue;
+      const master=await zip.xml(path,512*1024);
+      const layouts=orderedParts(master,'sldLayout',links(root,'slideLayout'));
+      count+=layouts.length;
+      check(count<=128);
+      const slots=reader.slots(master,size), shapes=[];
+      for (const layout of layouts) {
+        const boxes=reader.slots(await zip.xml(layout,512*1024),size,slots);
+        if (boxes.length) shapes.push(boxes);
+      }
+      results.push(reader.combine(themes.get(name),shapes,layouts.length));
     }
+    if (reader) return results;
     if (themes.size!==1) return null;
-    return zip.xml([...themes][0],512*1024);
+    return zip.xml([...themes.keys()][0],512*1024);
   }
 
   const children=(node,tag)=>node?[...node.children].filter(x=>!tag||x.localName===tag):[];
